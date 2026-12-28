@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      ASSET: lm-x86_64-linux
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Alpine's Rust links everything into the program, C code included.
+      - name: Build
+        run: |
+          docker run --rm --volume "$PWD:/src" --workdir /src rust:1-alpine sh -euc '
+            apk add --no-cache build-base cmake linux-headers perl
+            cargo build --release --locked --package lm
+          '
+          mkdir dist
+          cp target/release/lm "dist/$ASSET"
+      - name: The program needs no shared library
+        run: |
+          readelf --dynamic --program-headers --wide "dist/$ASSET" > headers.txt
+          if grep -E 'NEEDED|INTERP' headers.txt; then
+            echo "::error::lm needs a shared library"
+            exit 1
+          fi
+      - name: The tag matches the version
+        run: |
+          version=$("dist/$ASSET" --version)
+          if [[ $version != "lm ${TAG#v}" ]]; then
+            echo "::error::the tag is $TAG, but the program says $version"
+            exit 1
+          fi
+      - name: Checksum
+        run: cd dist && sha256sum "$ASSET" > "$ASSET.sha256"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$TAG" --verify-tag --generate-notes "dist/$ASSET" "dist/$ASSET.sha256"
