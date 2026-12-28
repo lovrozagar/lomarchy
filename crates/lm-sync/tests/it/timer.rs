@@ -92,3 +92,29 @@ fn a_timer_that_cannot_be_written_does_not_stop_the_save() {
     assert!(run.stderr.contains("automatic save"), "{}", run.stderr);
     assert!(committed(&sandbox).contains(&"home/a".into()));
 }
+
+#[test]
+fn what_lm_installs_and_writes_itself_is_never_saved() {
+    let sandbox = Sandbox::new();
+    sandbox.config(
+        r#"{ "version": 1, "files": { "track": [".local/bin", ".config/systemd/user"] },
+             "save": { "schedule": "daily" } }"#,
+    );
+    sandbox.write("home/.local/bin/mine", "1");
+    sandbox.write("home/.local/bin/lm", "1");
+    std::os::unix::fs::symlink("lm", sandbox.home().join(".local/bin/lomarchy")).unwrap();
+    sandbox.write(&format!("{DIR}/own.timer"), "1");
+    save(&sandbox);
+    save(&sandbox);
+    assert!(sandbox.exists(&format!("{DIR}/lm-save.timer")));
+    let files = committed(&sandbox);
+    let files: Vec<_> = files.iter().filter(|file| file.starts_with("home/")).collect();
+    assert_eq!(files, ["home/.config/systemd/user/own.timer", "home/.local/bin/mine"]);
+    assert_eq!(lm(&sandbox, &["status"]), 0);
+
+    // A program of the user's own with the second name is saved.
+    std::fs::remove_file(sandbox.home().join(".local/bin/lomarchy")).unwrap();
+    sandbox.write("home/.local/bin/lomarchy", "1");
+    save(&sandbox);
+    assert!(committed(&sandbox).contains(&"home/.local/bin/lomarchy".to_owned()));
+}

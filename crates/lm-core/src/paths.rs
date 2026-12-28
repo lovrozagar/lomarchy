@@ -27,6 +27,16 @@ impl Paths {
         self.home.join(".local/share/lomarchy/config")
     }
 
+    /// `~/.local/bin/lm`, where the installer puts this program.
+    pub fn program(&self) -> PathBuf {
+        self.home.join(".local/bin/lm")
+    }
+
+    /// `~/.config/systemd/user`
+    pub fn user_units(&self) -> PathBuf {
+        self.home.join(".config/systemd/user")
+    }
+
     /// Turns `~/x` into a full path. A relative path is relative to `~`.
     pub fn expand(&self, path: &str) -> PathBuf {
         match path.strip_prefix('~') {

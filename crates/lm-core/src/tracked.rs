@@ -147,6 +147,12 @@ pub fn list(ctx: &Ctx, config: &Config) -> Result<Vec<Tracked>> {
     Ok(all)
 }
 
+/// The systemd user units behind `save.schedule`.
+pub const SAVE_SERVICE: &str = "lm-save.service";
+pub const SAVE_TIMER: &str = "lm-save.timer";
+/// `systemctl enable` makes this link.
+pub const SAVE_LINK: &str = "timers.target.wants/lm-save.timer";
+
 /// The script and pacman hook of a patch.
 pub fn patch_files(name: &str) -> [String; 2] {
     [format!("/usr/local/bin/{name}"), format!("/etc/pacman.d/hooks/{name}.hook")]
@@ -266,10 +272,17 @@ fn compare(
     Ok(())
 }
 
-/// The config repo and what belongs to this machine only.
+/// The config repo, what belongs to this machine only and what `lm` installs
+/// and writes by itself.
 fn private(ctx: &Ctx) -> Result<Vec<PathBuf>> {
     let repo = ctx.repo()?;
-    let mut dirs = vec![ctx.paths.machine(), ctx.paths.state()];
+    let mut dirs = vec![ctx.paths.machine(), ctx.paths.state(), ctx.paths.program()];
+    dirs.extend([SAVE_SERVICE, SAVE_TIMER, SAVE_LINK].map(|name| ctx.paths.user_units().join(name)));
+    // The installer leaves another program with this name alone.
+    let alias = ctx.paths.program().with_file_name("lomarchy");
+    if fs::read_link(&alias).is_ok_and(|to| to == Path::new("lm")) {
+        dirs.push(alias);
+    }
     dirs.extend(fs::canonicalize(&repo));
     dirs.push(repo);
     Ok(dirs)

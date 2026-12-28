@@ -2,14 +2,15 @@
 
 use std::{fs, os::unix::fs::symlink, path::Path};
 
-use lm_core::{Config, Context, Ctx, Result, config::Schedule, fsx};
+use lm_core::{
+    Config, Context, Ctx, Result,
+    config::Schedule,
+    fsx,
+    tracked::{SAVE_LINK as LINK, SAVE_SERVICE as SERVICE, SAVE_TIMER as TIMER},
+};
 
 /// Set in the environment of a scheduled save.
 pub const SCHEDULED: &str = "LM_SCHEDULED";
-
-const TIMER: &str = "lm-save.timer";
-const SERVICE: &str = "lm-save.service";
-const LINK: &str = "timers.target.wants/lm-save.timer";
 
 const SERVICE_TEXT: &str = "\
 # Written by lm from save.schedule in lomarchy.jsonc.
@@ -40,7 +41,7 @@ WantedBy=timers.target
 }
 
 pub fn sync(ctx: &Ctx, config: &Config) -> Result<()> {
-    let dir = ctx.paths.home.join(".config/systemd/user");
+    let dir = ctx.paths.user_units();
     let schedule = config.save.schedule;
     if schedule == Schedule::Off {
         return remove(ctx, &dir);

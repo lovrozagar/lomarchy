@@ -110,7 +110,7 @@ fn programs(ctx: &Ctx, config: Option<&Config>) -> Check {
 }
 
 fn binary(ctx: &Ctx) -> Check {
-    let own = ctx.paths.home.join(".local/bin/lm");
+    let own = ctx.paths.program();
     let shown = ctx.paths.tilde(&own);
     if !lm_core::fsx::is_executable(&own) {
         return bad("lm", format!("{shown} is missing or not executable"), "run the install line again");
