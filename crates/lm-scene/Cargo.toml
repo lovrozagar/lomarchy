@@ -14,4 +14,3 @@ serde_json.workspace = true
 
 [dev-dependencies]
 lm-core = { workspace = true, features = ["testkit"] }
-tempfile.workspace = true
