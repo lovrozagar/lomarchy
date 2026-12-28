@@ -1,0 +1,22 @@
+[package]
+name = "lm-init"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+lm-core.workspace = true
+lm-sync.workspace = true
+lm-apply.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+crossterm.workspace = true
+ratatui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[dev-dependencies]
+lm-core = { workspace = true, features = ["testkit"] }
+tempfile.workspace = true
+portable-pty.workspace = true

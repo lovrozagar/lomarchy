@@ -1,0 +1,14 @@
+/target
+/.agent-target
+/tests/private/
+*.snap.new
+/test/vm/*.iso
+/test/vm/*.part
+/test/vm/*.qcow2
+/test/vm/*.fd
+/test/vm/*.log
+/test/vm/*.sock
+/test/vm/*.ppm
+/test/vm/*.png
+/test/vm/vmkey*
+/test/vm/cidata/authorized_keys

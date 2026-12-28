@@ -1,0 +1,26 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovrozagar/lomarchy/main/schema/v1.json",
+  "version": 1,
+
+  // Machine -> this repo.
+  "save": { "schedule": "daily" },
+
+  "files": {
+    "track": [
+      ".config/hypr", // Hyprland
+      ".bashrc"
+    ],
+    "ignore": ["*.log"]
+  },
+
+  "hosts": {
+    "laptop": { "files": [".config/hypr/monitors.lua"] }
+  },
+
+  "clean": {
+    "tasks": {
+      "npm": "off",
+      "docker": { "run": "deep", "decide": "ask" }
+    }
+  }
+}

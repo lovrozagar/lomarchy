@@ -1,0 +1,28 @@
+[package]
+name = "lm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+lm-core.workspace = true
+lm-sync.workspace = true
+lm-apply.workspace = true
+lm-secret.workspace = true
+lm-init.workspace = true
+lm-clean.workspace = true
+lm-torrent.workspace = true
+lm-scene.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+clap_complete.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+strsim.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+lm-core = { workspace = true, features = ["testkit"] }
+tempfile.workspace = true
+insta.workspace = true

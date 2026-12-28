@@ -1,0 +1,27 @@
+[package]
+name = "lm-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# Temporary HOME, repo and fake programs, for the tests of every crate.
+testkit = ["dep:tempfile"]
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+clap.workspace = true
+globset.workspace = true
+jsonc-parser.workspace = true
+regex.workspace = true
+rpassword.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_path_to_error.workspace = true
+sha2.workspace = true
+tempfile = { workspace = true, optional = true }
+
+[dev-dependencies]
+lm-core = { path = ".", features = ["testkit"] }

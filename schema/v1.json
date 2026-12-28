@@ -1,0 +1,981 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Schema used by editors for validation and autocomplete."
+    },
+    "version": {
+      "$ref": "#/$defs/Version",
+      "description": "Config format version."
+    },
+    "save": {
+      "$ref": "#/$defs/Save",
+      "description": "Machine to config repo.",
+      "default": {
+        "commit": true,
+        "push": true,
+        "message": "save from {host} {time}",
+        "schedule": "off",
+        "maxFileSize": "5MB",
+        "secretScan": true,
+        "secretPatterns": [],
+        "secretAllow": []
+      }
+    },
+    "apply": {
+      "$ref": "#/$defs/Apply",
+      "description": "Config repo to machine.",
+      "default": {
+        "pull": true,
+        "localChanges": "ask",
+        "backup": true,
+        "backupDir": "~/.local/state/lomarchy/backup",
+        "backupKeep": 10,
+        "reloadHyprland": true
+      }
+    },
+    "capture": {
+      "$ref": "#/$defs/Capture",
+      "description": "What `lm save` records into `state/`.",
+      "default": {
+        "packages": true,
+        "aur": true,
+        "services": true,
+        "units": true,
+        "groups": true,
+        "flatpaks": true,
+        "vscodeExtensions": true,
+        "theme": true,
+        "background": true
+      }
+    },
+    "files": {
+      "$ref": "#/$defs/Files",
+      "description": "Files copied exactly, relative to `~`.",
+      "default": {
+        "track": [],
+        "ignore": []
+      }
+    },
+    "system": {
+      "$ref": "#/$defs/System",
+      "description": "Root-owned files, installed with sudo.",
+      "default": {
+        "track": [],
+        "patches": []
+      }
+    },
+    "hosts": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Host"
+      },
+      "description": "Additions for one hostname, stored under `hosts/<name>/`.",
+      "default": {}
+    },
+    "packages": {
+      "$ref": "#/$defs/Packages",
+      "description": "Packages to leave out or take away.",
+      "default": {
+        "aurHelper": "yay",
+        "ignore": [],
+        "remove": [],
+        "removeLaunchers": []
+      }
+    },
+    "clones": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Clone"
+      },
+      "description": "Git repos cloned into `~` on apply.",
+      "default": []
+    },
+    "installers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Installer"
+      },
+      "description": "Apps from outside pacman, in order.",
+      "default": []
+    },
+    "secrets": {
+      "$ref": "#/$defs/Secrets",
+      "description": "Files stored encrypted.",
+      "default": {
+        "track": []
+      }
+    },
+    "reminders": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Printed after apply: what it cannot do for you.",
+      "default": []
+    },
+    "commands": {
+      "$ref": "#/$defs/Commands",
+      "description": "Where scripts that describe themselves with `# lm:` lines are found.",
+      "default": {
+        "paths": [
+          "~/.local/bin"
+        ]
+      }
+    },
+    "clean": {
+      "$ref": "#/$defs/Clean",
+      "description": "Disk cleaning.",
+      "default": {
+        "staleDays": 14,
+        "projectDirs": [],
+        "scratchDirs": [],
+        "scratchKeep": [],
+        "pacmanKeep": 2,
+        "journalMax": "500MB",
+        "reportOver": "1GB",
+        "reportDownloadsDays": 90,
+        "keep": [],
+        "rules": [],
+        "tasks": {}
+      }
+    },
+    "torrent": {
+      "$ref": "#/$defs/Torrent",
+      "description": "Torrent search and downloads.",
+      "default": {
+        "downloadDir": "~/Downloads",
+        "sources": [
+          "tpb",
+          "nyaa",
+          "bitsearch",
+          "limetorrents",
+          "torrentdownload"
+        ],
+        "category": "all",
+        "sort": "seeders",
+        "hideDead": false,
+        "liveCounts": true,
+        "player": "mpv"
+      }
+    },
+    "windows": {
+      "$ref": "#/$defs/Windows",
+      "description": "How `lm window` finds and waits for apps.",
+      "default": {
+        "appsFile": null,
+        "waitSeconds": 15
+      }
+    },
+    "scenes": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Scene"
+      },
+      "description": "Scripts in the config repo, run with `start` or `stop`.",
+      "default": {}
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "description": "Everything `lm` keeps in sync and manages. Every property except `version`\nis optional.",
+  "title": "Config",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Version": {
+      "type": "integer",
+      "format": "uint8",
+      "minimum": 1,
+      "maximum": 1,
+      "description": "Config format version. Only 1 exists."
+    },
+    "Save": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "type": "boolean",
+          "description": "Commit after copying.",
+          "default": true
+        },
+        "push": {
+          "type": "boolean",
+          "description": "Pull with rebase, then push.",
+          "default": true
+        },
+        "message": {
+          "type": "string",
+          "description": "Commit message when none is given. `{host}` and `{time}` are filled in.",
+          "default": "save from {host} {time}"
+        },
+        "schedule": {
+          "$ref": "#/$defs/Schedule",
+          "description": "Automatic save, as a systemd user timer `lm` manages.",
+          "default": "off"
+        },
+        "maxFileSize": {
+          "$ref": "#/$defs/Size",
+          "description": "Larger files are skipped and listed.",
+          "default": "5MB"
+        },
+        "secretScan": {
+          "type": "boolean",
+          "description": "Refuse to commit credentials.",
+          "default": true
+        },
+        "secretPatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Extra regular expressions, added to the built-in ones.",
+          "default": []
+        },
+        "secretAllow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Files the credential scan skips.",
+          "default": []
+        }
+      },
+      "description": "Machine to config repo."
+    },
+    "Schedule": {
+      "type": "string",
+      "enum": [
+        "off",
+        "hourly",
+        "daily",
+        "weekly"
+      ]
+    },
+    "Size": {
+      "type": "string",
+      "pattern": "^[0-9]+(\\.[0-9]+)? ?([KMGTkmgt]?[Bb])$"
+    },
+    "Apply": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pull": {
+          "type": "boolean",
+          "description": "Pull the config repo first.",
+          "default": true
+        },
+        "localChanges": {
+          "$ref": "#/$defs/LocalChanges",
+          "description": "What to do when a file changed here since the last sync.",
+          "default": "ask"
+        },
+        "backup": {
+          "type": "boolean",
+          "description": "Back up each replaced file.",
+          "default": true
+        },
+        "backupDir": {
+          "type": "string",
+          "description": "Where backups go.",
+          "default": "~/.local/state/lomarchy/backup"
+        },
+        "backupKeep": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Number of backups kept.",
+          "default": 10
+        },
+        "reloadHyprland": {
+          "type": "boolean",
+          "description": "Reload Hyprland and report config errors.",
+          "default": true
+        }
+      },
+      "description": "Config repo to machine."
+    },
+    "LocalChanges": {
+      "type": "string",
+      "enum": [
+        "ask",
+        "overwrite",
+        "stop"
+      ]
+    },
+    "Capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "packages": {
+          "type": "boolean",
+          "default": true
+        },
+        "aur": {
+          "type": "boolean",
+          "default": true
+        },
+        "services": {
+          "type": "boolean",
+          "default": true
+        },
+        "units": {
+          "type": "boolean",
+          "default": true
+        },
+        "groups": {
+          "type": "boolean",
+          "default": true
+        },
+        "flatpaks": {
+          "type": "boolean",
+          "default": true
+        },
+        "vscodeExtensions": {
+          "type": "boolean",
+          "default": true
+        },
+        "theme": {
+          "type": "boolean",
+          "default": true
+        },
+        "background": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "description": "Lists recorded by save and restored by apply. `false` does neither."
+    },
+    "Files": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "track": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Files and directories. A directory is copied whole.",
+          "default": []
+        },
+        "ignore": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "rsync-style patterns never copied. A leading `/` anchors a pattern to each tracked directory.",
+          "default": []
+        }
+      },
+      "description": "Files copied exactly, relative to `~`."
+    },
+    "System": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "track": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Absolute paths.",
+          "default": []
+        },
+        "patches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Each name is `/usr/local/bin/<name>` plus `/etc/pacman.d/hooks/<name>.hook`, run on apply.",
+          "default": []
+        }
+      },
+      "description": "Root-owned files, installed with sudo."
+    },
+    "Host": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Files relative to `~`.",
+          "default": []
+        },
+        "system": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Absolute paths of root-owned files.",
+          "default": []
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Packages installed on this host only, such as graphics drivers.",
+          "default": []
+        }
+      },
+      "description": "Additions for one hostname."
+    },
+    "Packages": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "aurHelper": {
+          "$ref": "#/$defs/AurHelper",
+          "description": "AUR installer.",
+          "default": "yay"
+        },
+        "ignore": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Never recorded in `state/`.",
+          "default": []
+        },
+        "remove": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RemovePackage"
+          },
+          "description": "Omarchy defaults to uninstall.",
+          "default": []
+        },
+        "removeLaunchers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "`.desktop` files to delete, with their icons.",
+          "default": []
+        }
+      },
+      "description": "Packages to leave out or take away."
+    },
+    "AurHelper": {
+      "type": "string",
+      "enum": [
+        "yay",
+        "paru"
+      ]
+    },
+    "RemovePackage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Package to uninstall."
+        },
+        "command": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Runs instead of `pacman -Rns`.",
+          "default": null
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "Clone": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Destination under `~`."
+        },
+        "url": {
+          "type": "string",
+          "description": "Git URL."
+        },
+        "setup": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Shell command run once inside a new clone.",
+          "default": null
+        },
+        "warnUnpushed": {
+          "type": "boolean",
+          "description": "Save warns about uncommitted or unpushed work.",
+          "default": true
+        }
+      },
+      "required": [
+        "path",
+        "url"
+      ]
+    },
+    "Installer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Unique name."
+        },
+        "check": {
+          "type": "string",
+          "description": "Shell command; success means already installed."
+        },
+        "run": {
+          "type": "string",
+          "description": "Install script, relative to the config repo."
+        }
+      },
+      "required": [
+        "name",
+        "check",
+        "run"
+      ]
+    },
+    "Secrets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "track": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Files relative to `~`.",
+          "default": []
+        }
+      },
+      "description": "Files stored encrypted and restored with mode 0600."
+    },
+    "Commands": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Folders searched for scripts with `# lm:` lines.",
+          "default": [
+            "~/.local/bin"
+          ]
+        }
+      },
+      "description": "Your own commands."
+    },
+    "Clean": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "staleDays": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Untouched for this many days counts as stale.",
+          "default": 14
+        },
+        "projectDirs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Folders holding your projects, searched one and two levels deep.",
+          "default": []
+        },
+        "scratchDirs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Globs whose stale children are offered. `{project}` is each project.",
+          "default": []
+        },
+        "scratchKeep": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Patterns never removed from scratch dirs.",
+          "default": []
+        },
+        "pacmanKeep": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Package versions kept in the pacman cache.",
+          "default": 2
+        },
+        "journalMax": {
+          "$ref": "#/$defs/Size",
+          "description": "Journal size limit.",
+          "default": "500MB"
+        },
+        "reportOver": {
+          "$ref": "#/$defs/Size",
+          "description": "Ask about larger items that no task covers.",
+          "default": "1GB"
+        },
+        "reportDownloadsDays": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Ask about Downloads items older than this many days.",
+          "default": 90
+        },
+        "keep": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths never offered or deleted by any task.",
+          "default": []
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CleanRule"
+          },
+          "description": "Your own cleaning tasks.",
+          "default": []
+        },
+        "tasks": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "agent-sessions": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "browser-http": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "browser-offline": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "bun": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "cargo-crates": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "cargo-sources": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "docker": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "flatpak": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "go-cache": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "go-modules": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "journal": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "mise-all-downloads": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "mise-stale-downloads": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "mise-versions": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "next-output": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "node-compile-cache": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "npm": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "pacman": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "pip": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "pnpm": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "scratch": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "snapshots": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "thumbnails": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "trash": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "uv": {
+              "$ref": "#/$defs/TaskSetting"
+            },
+            "yay": {
+              "$ref": "#/$defs/TaskSetting"
+            }
+          },
+          "description": "When each built-in task runs.",
+          "default": {}
+        }
+      },
+      "description": "Disk cleaning."
+    },
+    "CleanRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Shown like a built-in task name."
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Globs it covers."
+        },
+        "staleDays": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Own age limit; `clean.staleDays` when null.",
+          "default": null
+        },
+        "run": {
+          "$ref": "#/$defs/TaskRun",
+          "default": "on"
+        },
+        "command": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Shell command run instead of deleting the paths.",
+          "default": null
+        },
+        "decide": {
+          "$ref": "#/$defs/Decide",
+          "default": "auto"
+        },
+        "comesBack": {
+          "$ref": "#/$defs/ComesBack",
+          "default": "never"
+        }
+      },
+      "required": [
+        "name",
+        "paths"
+      ],
+      "description": "A cleaning task of your own."
+    },
+    "TaskRun": {
+      "type": "string",
+      "enum": [
+        "on",
+        "deep",
+        "off"
+      ],
+      "description": "`on`: every run. `deep`: only with `--deep`. `off`: never."
+    },
+    "Decide": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "go",
+        "ask"
+      ],
+      "description": "`auto`: decided per item. `go`: stale items go without a question. `ask`: always ask."
+    },
+    "ComesBack": {
+      "type": "string",
+      "enum": [
+        "itself",
+        "rebuild",
+        "never"
+      ],
+      "description": "What deleting costs. `itself`: a cache that refills. `rebuild`: a rebuild or large download. `never`: gone for good."
+    },
+    "TaskSetting": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TaskRun"
+        },
+        {
+          "$ref": "#/$defs/TaskSettingObject"
+        }
+      ],
+      "description": "`\"on\"`, `\"deep\"` or `\"off\"`, or an object with more settings."
+    },
+    "TaskSettingObject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "$ref": "#/$defs/TaskRun",
+          "default": "on"
+        },
+        "staleDays": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Age limit for this task; `clean.staleDays` when left out.",
+          "default": null
+        },
+        "decide": {
+          "$ref": "#/$defs/Decide",
+          "default": "auto"
+        }
+      }
+    },
+    "Torrent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "downloadDir": {
+          "type": "string",
+          "description": "Where downloads go.",
+          "default": "~/Downloads"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TorrentSource"
+          },
+          "description": "Sources searched.",
+          "default": [
+            "tpb",
+            "nyaa",
+            "bitsearch",
+            "limetorrents",
+            "torrentdownload"
+          ]
+        },
+        "category": {
+          "$ref": "#/$defs/TorrentCategory",
+          "description": "Tab opened first.",
+          "default": "all"
+        },
+        "sort": {
+          "$ref": "#/$defs/TorrentSort",
+          "description": "Result order.",
+          "default": "seeders"
+        },
+        "hideDead": {
+          "type": "boolean",
+          "description": "Hide results with no seeders.",
+          "default": false
+        },
+        "liveCounts": {
+          "type": "boolean",
+          "description": "Ask trackers for current counts.",
+          "default": true
+        },
+        "player": {
+          "type": "string",
+          "description": "Player used by `lm torrent play`.",
+          "default": "mpv"
+        }
+      },
+      "description": "Torrent search and downloads."
+    },
+    "TorrentSource": {
+      "type": "string",
+      "enum": [
+        "tpb",
+        "nyaa",
+        "bitsearch",
+        "limetorrents",
+        "torrentdownload"
+      ]
+    },
+    "TorrentCategory": {
+      "type": "string",
+      "enum": [
+        "all",
+        "audio",
+        "video",
+        "apps",
+        "games",
+        "other"
+      ]
+    },
+    "TorrentSort": {
+      "type": "string",
+      "enum": [
+        "seeders",
+        "leechers",
+        "size",
+        "date"
+      ]
+    },
+    "Windows": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "appsFile": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "JSON list of apps with `name`, `launch`, `class`, and optional `title`, `tag`, `excludeTag`.",
+          "default": null
+        },
+        "waitSeconds": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Seconds `lm window open` waits for the window.",
+          "default": 15
+        }
+      },
+      "description": "How `lm window` finds and waits for apps."
+    },
+    "Scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "Shown by `lm scene list`.",
+          "default": ""
+        },
+        "script": {
+          "type": "string",
+          "description": "Executable in the config repo, called with `start` or `stop`."
+        }
+      },
+      "required": [
+        "script"
+      ]
+    }
+  }
+}

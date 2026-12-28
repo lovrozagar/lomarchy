@@ -1,0 +1,20 @@
+[package]
+name = "lm-sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+lm-core.workspace = true
+lm-secret.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+clap.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+similar.workspace = true
+
+[dev-dependencies]
+lm-core = { workspace = true, features = ["testkit"] }
+tempfile.workspace = true
