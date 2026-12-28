@@ -51,7 +51,7 @@ main() {
   trap - EXIT
 
   if [[ :$PATH: != *":$bin:"* ]]; then
-    echo "~/.local/bin is not on your PATH. Add this to ~/.bashrc and open a new terminal:"
+    echo 'Your PATH does not include ~/.local/bin. Add this to ~/.bashrc and open a new terminal:'
     # shellcheck disable=SC2016 # The line is for the user's file.
     echo '  export PATH="$HOME/.local/bin:$PATH"'
   fi

@@ -187,3 +187,23 @@ fn a_new_machine_keeps_the_theme_of_the_repo() {
     save(&sandbox);
     assert_eq!(sandbox.read("repo/state/theme.txt"), "nord\n");
 }
+
+#[test]
+fn packages_of_the_installer_are_not_yours() {
+    let sandbox = Sandbox::new();
+    packages(&sandbox, "base kernel mine", "");
+    sandbox.config(r#"{ "version": 1 }"#);
+    let log = |first: &str| {
+        format!(
+            "[2026-01-01T00:00:00+0000] [PACMAN] Running '{first}'\n\
+             [2026-01-01T00:00:00+0000] [ALPM] transaction started\n\
+             [2026-01-01T00:00:00+0000] [ALPM] installed kernel (1.0-1)\n\
+             [2026-01-01T00:00:00+0000] [ALPM] transaction completed\n\
+             [2026-01-02T00:00:00+0000] [ALPM] installed mine (1.0-1)\n"
+        )
+    };
+    sandbox.write("root/var/log/pacman.log", &log("pacman -b /mnt/var/lib/pacman -r /mnt -Sy base"));
+    assert_eq!(capture(&sandbox)[&List::Packages], set("mine"));
+    sandbox.write("root/var/log/pacman.log", &log("pacman -S kernel"));
+    assert_eq!(capture(&sandbox)[&List::Packages], set("kernel mine"));
+}

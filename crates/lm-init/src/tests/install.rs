@@ -52,7 +52,7 @@ fn passes_its_arguments_to_init() {
 #[test]
 fn tells_when_the_folder_is_not_on_path() {
     let mut sandbox = machine();
-    assert!(install(&sandbox, "").stdout.contains("not on your PATH"));
+    assert!(install(&sandbox, "").stdout.contains("PATH does not include"));
     let path = format!("{}:{}", sandbox.home().join(".local/bin").display(), sandbox.env()["PATH"]);
     sandbox.set_env("PATH", &path);
     assert!(!install(&sandbox, "").stdout.contains("PATH"));

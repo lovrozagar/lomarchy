@@ -54,6 +54,13 @@ fn does_not_offer_caches_profiles_databases_and_huge_folders() {
     for index in 0..1001 {
         sandbox.write(&format!("home/.config/huge/{index}.txt"), "x");
     }
+    // Omarchy prepares the folders of browsers that are not even installed.
+    sandbox.write("home/.config/maker/browser-beta/First Run", "");
+    sandbox.write("home/.config/maker/browser-beta/Default/Preferences", "{}");
+    // Units that packages enabled for every user.
+    let wants = sandbox.home().join(".config/systemd/user/default.target.wants");
+    std::fs::create_dir_all(&wants).unwrap();
+    std::os::unix::fs::symlink("/usr/lib/systemd/user/a.service", wants.join("a.service")).unwrap();
     // An editor keeps its settings inside such a profile.
     sandbox.write("home/.config/Editor/Local State", "{}");
     sandbox.write("home/.config/Editor/User/settings.json", "{}");
@@ -118,4 +125,16 @@ fn what_is_not_ticked_is_not_recorded() {
     assert_eq!(config.files.track, [".config/own/a/b.conf", ".config/own/c.conf"]);
     assert_eq!(config.packages.ignore, ["fd"]);
     assert!(!config.capture.theme && config.capture.services);
+}
+
+#[test]
+fn launchers_of_another_region_were_not_removed() {
+    let sandbox = new_machine();
+    sandbox.write("home/.local/share/applications/Here.desktop", "x");
+    for name in ["Here", "Gone", "Elsewhere"] {
+        sandbox.write(&format!("omarchy/applications/{name}.desktop"), "x");
+    }
+    sandbox.write("omarchy/default/regions/global/applications", "# all\nHere\nGone # web app\n");
+    sandbox.fake("omarchy-region", "echo global");
+    assert_eq!(labels(&offers(&sandbox), Group::RemovedLaunchers), ["Gone"]);
 }

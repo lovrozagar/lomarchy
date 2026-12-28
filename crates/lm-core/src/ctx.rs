@@ -49,6 +49,17 @@ pub struct Ctx {
     env: BTreeMap<String, String>,
 }
 
+/// See [`Ctx::lock`].
+pub struct Lock(File);
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        // Closing the file is not enough: a program being started right now
+        // still has a copy of it, which would hold the lock a moment longer.
+        let _ = self.0.unlock();
+    }
+}
+
 impl Ctx {
     pub fn from_env(opts: Globals) -> Result<Self> {
         let env = std::env::vars_os()
@@ -78,14 +89,14 @@ impl Ctx {
 
     /// Held while something changes the config repo, the record or the tracked
     /// files, and freed when dropped. Another `lm` that wants it fails at once.
-    pub fn lock(&self) -> Result<Option<File>> {
+    pub fn lock(&self) -> Result<Option<Lock>> {
         if self.opts.dry_run {
             return Ok(None);
         }
         std::fs::create_dir_all(self.paths.state())?;
         let file = File::create(self.paths.state().join("lock"))?;
         match file.try_lock() {
-            Ok(()) => Ok(Some(file)),
+            Ok(()) => Ok(Some(Lock(file))),
             Err(TryLockError::WouldBlock) => {
                 bail!("another lm is saving or applying; try again when it is done")
             }

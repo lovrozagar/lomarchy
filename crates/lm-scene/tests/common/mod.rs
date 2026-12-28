@@ -117,10 +117,12 @@ esac"#
     }
 }
 
-/// The program from `examples/`, which cargo builds next to the tests.
+/// The program from `examples/`, which cargo builds with the tests. How deep the
+/// tests are below that folder depends on the cargo version.
 pub fn program() -> String {
     let test = std::env::current_exe().unwrap();
-    test.ancestors().nth(2).unwrap().join("examples/lm-scene").display().to_string()
+    let mut programs = test.ancestors().map(|folder| folder.join("examples/lm-scene"));
+    programs.find(|program| program.is_file()).unwrap().display().to_string()
 }
 
 pub fn run(sandbox: &Sandbox, args: &[&str]) -> Run {

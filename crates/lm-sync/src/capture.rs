@@ -65,7 +65,7 @@ pub fn unshared(config: &Config) -> Set {
 
 /// Packages you asked for, from the repos and from the AUR.
 fn packages(ctx: &Ctx, config: &Config) -> Result<(Set, Set)> {
-    let without = &omarchy(ctx)? | &unshared(config);
+    let without = &(&omarchy(ctx)? | &image(ctx)) | &unshared(config);
     let native = explicit(ctx, "-Qqen")?;
     if native.is_empty() {
         bail!("pacman lists no installed packages");
@@ -98,6 +98,27 @@ fn omarchy(ctx: &Ctx) -> Result<Set> {
         }
     }
     found.with_context(missing)
+}
+
+/// The packages Omarchy's installer put on the empty disk, which is the first
+/// thing pacman logs. Its package lists leave out the kernel, the boot loader
+/// and the like. Without the log nothing is left out.
+fn image(ctx: &Ctx) -> Set {
+    let log = fs::read(ctx.paths.system("/var/log/pacman.log")).unwrap_or_default();
+    let log = String::from_utf8_lossy(&log);
+    let mut lines = log.lines();
+    // An installer works on a disk mounted elsewhere. A log that starts another
+    // way was cleared, and its first packages are yours.
+    let installer =
+        lines.next().is_some_and(|line| line.contains("[PACMAN] Running") && line.contains(" -r "));
+    if !installer {
+        return Set::new();
+    }
+    lines
+        .take_while(|line| !line.contains("[ALPM] transaction completed"))
+        .filter_map(|line| line.split_once("[ALPM] installed ")?.1.split_whitespace().next())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Enabled services that come with your packages.

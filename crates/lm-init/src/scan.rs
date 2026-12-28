@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use lm_core::{Ctx, Result, bail, ignore::Ignore, state::List};
+use lm_core::{Context, Ctx, Result, bail, ignore::Ignore, state::List};
 
 use crate::{
     link::without_login,
@@ -220,12 +220,14 @@ impl Scan<'_> {
         found
     }
 
-    /// As Omarchy ships it, or a link into Omarchy's own files.
+    /// As Omarchy ships it, or a link into files of the system.
     fn is_default(&self, path: &str) -> bool {
         let here = self.here(path);
         if let Ok(link) = fs::read_link(&here) {
             let paths = &self.ctx.paths;
-            return link.starts_with(&paths.omarchy)
+            // systemd links the units it enables to the ones packages ship.
+            return link.starts_with("/usr/lib")
+                || link.starts_with(&paths.omarchy)
                 || link.starts_with(paths.home.join(".local/state/omarchy"));
         }
         let defaults = self.defaults(path);
@@ -379,14 +381,29 @@ impl Scan<'_> {
             let paths = std::iter::once(path).chain(icon).collect();
             self.add(Group::Launchers, name, "", true, What::Files(paths));
         }
-        let skel = self.ctx.paths.system("/etc/skel").join(LAUNCHERS);
-        let shipped = if skel.is_dir() { skel } else { self.ctx.paths.omarchy.join("applications") };
-        for name in names(&shipped)?.iter().filter_map(launcher) {
+        for name in self.shipped_launchers()? {
             if !here.contains(&name) {
                 self.add(Group::RemovedLaunchers, &name, "", true, What::RemovedLauncher(name.clone()));
             }
         }
         Ok(())
+    }
+
+    /// The launchers a fresh Omarchy puts in the home folder. It has more than
+    /// it installs: each region gets its own list.
+    fn shipped_launchers(&self) -> Result<Vec<String>> {
+        let omarchy = &self.ctx.paths.omarchy;
+        let regions = omarchy.join("default/regions");
+        if regions.is_dir() {
+            let region = self.ctx.cmd("omarchy-region").text()?;
+            let list = regions.join(&region).join("applications");
+            let text =
+                fs::read_to_string(&list).with_context(|| format!("cannot read {}", list.display()))?;
+            let names = text.lines().filter_map(|line| line.split('#').next()).map(str::trim);
+            return Ok(names.filter(|name| !name.is_empty()).map(str::to_owned).collect());
+        }
+        let names = names(&omarchy.join("applications"))?;
+        Ok(names.iter().filter_map(|name| name.strip_suffix(".desktop")).map(str::to_owned).collect())
     }
 
     fn packages(&mut self, lists: &Lists) -> Result<()> {
