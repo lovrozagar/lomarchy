@@ -8,7 +8,6 @@ license.workspace = true
 lm-core.workspace = true
 lm-secret.workspace = true
 lm-sync.workspace = true
-anyhow.workspace = true
 chrono.workspace = true
 clap.workspace = true
 serde.workspace = true
@@ -16,4 +15,3 @@ serde_json.workspace = true
 
 [dev-dependencies]
 lm-core = { workspace = true, features = ["testkit"] }
-tempfile.workspace = true
