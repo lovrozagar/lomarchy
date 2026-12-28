@@ -20,6 +20,10 @@ pub struct Plan {
     pub notes: Vec<String>,
 }
 
+/// Before a question, a longer group shows only its first items, so that the
+/// whole plan stays readable. A dry run shows everything.
+const SHOWN: usize = 12;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer {
     Go,
@@ -76,9 +80,19 @@ impl Plan {
     /// shown even when normal output is off.
     pub fn show(&self, ctx: &Ctx) -> Result<()> {
         let mut lines = vec![];
+        let mut shortened = false;
         for group in &self.groups {
             lines.push(ctx.ui.bold(&format!("{} ({})", group.title, group.items.len())));
-            lines.extend(group.items.iter().map(|item| format!("  {item}")));
+            let (shown, rest) =
+                if ctx.opts.dry_run { (&group.items[..], 0) } else { first(&group.items) };
+            lines.extend(shown.iter().map(|item| format!("  {item}")));
+            if rest > 0 {
+                lines.push(format!("  and {rest} more"));
+                shortened = true;
+            }
+        }
+        if shortened {
+            lines.push("Note: add --dry-run to see every item without changing anything.".into());
         }
         lines.extend(self.notes.iter().map(|note| format!("Note: {note}")));
         if ctx.opts.dry_run || !(ctx.opts.quiet || ctx.ui.is_json()) {
@@ -121,7 +135,34 @@ impl Plan {
     }
 }
 
+/// The items to show, and how many are left out. Never just one, which would
+/// save no line.
+fn first(items: &[String]) -> (&[String], usize) {
+    let shown = if items.len() > SHOWN + 1 { SHOWN } else { items.len() };
+    (&items[..shown], items.len() - shown)
+}
+
 fn lower(title: &str) -> String {
     let mut letters = title.chars();
     letters.next().map_or(String::new(), |first| first.to_lowercase().chain(letters).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_long_groups_are_shortened() {
+        let items = |count| vec![String::new(); count];
+        let shown = |count| {
+            let items = items(count);
+            let (shown, rest) = first(&items);
+            (shown.len(), rest)
+        };
+        assert_eq!(shown(3), (3, 0));
+        assert_eq!(shown(SHOWN), (SHOWN, 0));
+        assert_eq!(shown(SHOWN + 1), (SHOWN + 1, 0));
+        assert_eq!(shown(SHOWN + 2), (SHOWN, 2));
+        assert_eq!(shown(404), (SHOWN, 404 - SHOWN));
+    }
 }

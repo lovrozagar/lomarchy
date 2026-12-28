@@ -12,3 +12,4 @@
 /test/vm/*.png
 /test/vm/vmkey*
 /test/vm/cidata/authorized_keys
+/test/vm/served/
