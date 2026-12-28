@@ -11,13 +11,11 @@ async-trait = "0.1"
 chrono = "0.4"
 clap.workspace = true
 futures = "0.3"
-human-repr = "1.0.1"
 indicatif = "0.17"
 librqbit = { version = "8.1", default-features = false, features = ["rust-tls"] }
 owo-colors = "3.5"
 quick-xml = "0.37"
 ratatui = "0.29"
-scraper = "0.13"
 serde.workspace = true
 serde_json.workspace = true
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
@@ -27,4 +25,3 @@ urlencoding = "2.1"
 
 [dev-dependencies]
 lm-core = { workspace = true, features = ["testkit"] }
-tempfile.workspace = true

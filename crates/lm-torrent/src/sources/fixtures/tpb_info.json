@@ -1,0 +1,17 @@
+{
+  "id": 1001,
+  "category": 303,
+  "status": "vip",
+  "name": "example-linux-24.04.iso",
+  "num_files": 1,
+  "size": 5000000000,
+  "seeders": 12,
+  "leechers": 1,
+  "username": "tester",
+  "added": 1613347200,
+  "descr": "An example Linux image.",
+  "imdb": null,
+  "language": 1,
+  "textlanguage": 1,
+  "info_hash": "0123456789ABCDEF0123456789ABCDEF01234561"
+}

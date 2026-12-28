@@ -1,0 +1,17 @@
+{
+  "success": true,
+  "results": [
+    {
+      "id": "a1",
+      "infohash": "0123456789ABCDEF0123456789ABCDEF01234561",
+      "title": "Example one",
+      "category": 10
+    },
+    {
+      "id": "a2",
+      "infohash": "0123456789ABCDEF0123456789ABCDEF01234562",
+      "title": "Example two",
+      "category": "XXX"
+    }
+  ]
+}

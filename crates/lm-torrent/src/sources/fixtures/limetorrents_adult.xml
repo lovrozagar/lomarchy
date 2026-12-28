@@ -1,0 +1,4 @@
+<rss version="2.0"><channel>
+<item><title>Example 1</title><link>https://example.com/Example-torrent-1.html</link><category>XXX</category><size>1</size><description>Seeds: 1 , Leechers 0</description><enclosure url="https://example.com/torrent/0123456789ABCDEF0123456789ABCDEF01234561.torrent?title=Example" /></item>
+<item><title>Example 2</title><link>https://example.com/Example-torrent-2.html</link><category>Movies - Adult</category><size>1</size><description>Seeds: 1 , Leechers 0</description><enclosure url="https://example.com/torrent/0123456789ABCDEF0123456789ABCDEF01234562.torrent?title=Example" /></item>
+</channel></rss>

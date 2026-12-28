@@ -1,0 +1,58 @@
+[
+  {
+    "id": "1001",
+    "name": "example-linux-24.04.iso",
+    "info_hash": "0123456789ABCDEF0123456789ABCDEF01234561",
+    "leechers": "1",
+    "seeders": "12",
+    "num_files": "1",
+    "size": "5000000000",
+    "username": "tester",
+    "added": "1613347200",
+    "status": "vip",
+    "category": "303",
+    "imdb": ""
+  },
+  {
+    "id": "1002",
+    "name": "Example adult movie",
+    "info_hash": "0123456789ABCDEF0123456789ABCDEF01234562",
+    "leechers": "1",
+    "seeders": "12",
+    "num_files": "1",
+    "size": "5000000000",
+    "username": "tester",
+    "added": "1613347200",
+    "status": "vip",
+    "category": "501",
+    "imdb": ""
+  },
+  {
+    "id": "1003",
+    "name": "Example adult other",
+    "info_hash": "0123456789ABCDEF0123456789ABCDEF01234563",
+    "leechers": "1",
+    "seeders": "12",
+    "num_files": "1",
+    "size": "5000000000",
+    "username": "tester",
+    "added": "1613347200",
+    "status": "vip",
+    "category": "599",
+    "imdb": ""
+  },
+  {
+    "id": "1004",
+    "name": "Example e-book",
+    "info_hash": "0123456789ABCDEF0123456789ABCDEF01234564",
+    "leechers": "1",
+    "seeders": "12",
+    "num_files": "1",
+    "size": "5000000000",
+    "username": "tester",
+    "added": "1613347200",
+    "status": "vip",
+    "category": "601",
+    "imdb": ""
+  }
+]

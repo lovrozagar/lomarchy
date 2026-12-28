@@ -1,0 +1,5 @@
+<rss xmlns:nyaa="https://nyaa.si/xmlns/nyaa" version="2.0"><channel><title>Nyaa</title>
+<item><title>Example</title><guid isPermaLink="true">https://nyaa.si/view/9</guid>
+<nyaa:infoHash>0123456789abcdef0123456789abcdef01234569</nyaa:infoHash>
+<nyaa:categoryId>1_1</nyaa:categoryId><nyaa:category>Art - Hentai Anime</nyaa:category></item>
+</channel></rss>
