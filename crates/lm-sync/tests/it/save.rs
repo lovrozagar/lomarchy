@@ -349,6 +349,19 @@ fn a_file_that_became_a_secret_leaves_the_repo() {
 }
 
 #[test]
+fn without_a_key_for_its_secrets_nothing_is_saved() {
+    let sandbox = Sandbox::new();
+    sandbox
+        .config(r#"{ "version": 1, "files": { "track": ["a"] }, "secrets": { "track": ["token"] } }"#);
+    sandbox.write("home/a", "1");
+    sandbox.write("home/token", "hunter2");
+    let run = output(&sandbox, &["save"]);
+    assert_eq!(run.code, 1);
+    assert!(run.stderr.contains("run lm secret init"), "{}", run.stderr);
+    assert!(!sandbox.exists("repo/home/a"));
+}
+
+#[test]
 fn clones_with_unsaved_work_are_mentioned() {
     let sandbox = Sandbox::new();
     sandbox.config(

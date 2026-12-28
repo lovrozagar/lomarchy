@@ -61,6 +61,7 @@ fn save(ctx: &Ctx, options: &SaveOptions) -> Result<Report> {
     if commit {
         repo::check(&git)?;
     }
+    lm_secret::check(ctx, &config)?;
     let _lock = ctx.lock()?;
     if !ctx.opts.dry_run {
         files::remove_leftovers(&git.dir)?;

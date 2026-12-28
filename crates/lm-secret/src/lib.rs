@@ -38,6 +38,16 @@ pub fn changes(ctx: &Ctx, config: &Config, record: &Record) -> Result<Vec<Change
     sync::changes(ctx, config, record)
 }
 
+/// Fails when [`save`] cannot encrypt, so a caller can stop before it changes
+/// anything.
+pub fn check(ctx: &Ctx, config: &Config) -> Result<()> {
+    let paths = sync::tracked(config);
+    if paths.is_empty() {
+        return Ok(());
+    }
+    sync::check(&store::Store::open(ctx)?, config, &paths).map(drop)
+}
+
 /// Encrypts what changed here into the repo and updates the record, which the
 /// caller writes. Returns the paths. Never asks. The secrets part of the record
 /// is also written at once, so a save that stops halfway continues next time.

@@ -145,15 +145,7 @@ pub fn save(ctx: &Ctx, config: &Config, record: &mut Record) -> Result<Vec<Strin
     if paths.is_empty() {
         return Ok(saved);
     }
-    for path in &paths {
-        if let Some(entry) = copied_by(config, path) {
-            return Err(Failure::usage(format!(
-                "`{path}` is in secrets.track, but `{entry}` in files.track copies it without \
-                 encryption; remove one of them"
-            )));
-        }
-    }
-    let recipient = store.recipient()?;
+    let recipient = check(&store, config, &paths)?;
     for item in items(ctx, &store, config, record)? {
         if warn_blocked(ctx, &item) {
             continue;
@@ -175,6 +167,19 @@ pub fn save(ctx: &Ctx, config: &Config, record: &mut Record) -> Result<Vec<Strin
         }
     }
     Ok(saved)
+}
+
+/// What saving `paths` needs: a key, and no plain copy of a secret in the repo.
+pub fn check(store: &Store, config: &Config, paths: &[String]) -> Result<pq::Recipient> {
+    for path in paths {
+        if let Some(entry) = copied_by(config, path) {
+            return Err(Failure::usage(format!(
+                "`{path}` is in secrets.track, but `{entry}` in files.track copies it without \
+                 encryption; remove one of them"
+            )));
+        }
+    }
+    store.recipient()
 }
 
 /// Deletes the encrypted copies of files taken off the list, if they are still
