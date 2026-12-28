@@ -1,0 +1,9 @@
+---
+source: crates/lm/src/help.rs
+expression: "page_of(\"lights set\")"
+---
+Set the lights in a room
+
+Usage: lm lights set <room> <level>
+
+Runs ~/.local/bin/my-lights and ends with its exit code.

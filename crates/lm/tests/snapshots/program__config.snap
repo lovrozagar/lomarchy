@@ -1,0 +1,42 @@
+---
+source: crates/lm/tests/program.rs
+expression: group.stdout
+---
+Your settings and the files that hold them
+
+Usage: lm config <command>
+
+Commands:
+  lm config list
+      List every settings area, its real file and purpose
+
+  lm config get <key>
+      Print a value, or its default when it is not set
+        <key>  Dotted name, such as save.schedule or files.track.0
+
+  lm config set <key> <value>
+      Check and write a value; comments and formatting stay
+        <key>    Dotted name, such as save.schedule or files.track.0
+        <value>  JSON, or plain text
+
+  lm config edit [area]
+      Open lomarchy.jsonc, or the file of an area, in your editor
+        [area]  Area from lm config list, or a file name
+
+  lm config check
+      Check lomarchy.jsonc, the syntax of tracked files, and what they refer to
+
+  lm config schema
+      Print the JSON Schema of lomarchy.jsonc
+
+  lm config path
+      Print the folder of your config repo
+
+Exit codes:
+  0  success
+  1  failure
+  2  wrong usage or invalid config
+  3  differences or problems found
+  4  confirmation needed but there is no terminal
+
+Run `lm --help` for the options every command accepts.

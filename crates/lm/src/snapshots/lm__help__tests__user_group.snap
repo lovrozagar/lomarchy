@@ -1,0 +1,17 @@
+---
+source: crates/lm/src/help.rs
+expression: "page_of(\"lights\")"
+---
+Usage: lm lights <command>
+
+Commands:
+  lm lights set <room> <level>
+      Set the lights in a room
+
+  lm lights get [room]
+      Show the lights
+
+  lm lights off
+      Turn all lights off
+
+Run `lm lights <command> --help` for one command.

@@ -1,0 +1,31 @@
+---
+source: crates/lm/src/help.rs
+expression: overview(&groups())
+---
+Your Omarchy setup in one tool
+
+Usage: lm [options] <command>
+
+Config:
+  window  Building blocks for scenes: list, open
+
+Tools:
+  sweep   Free disk space: scan
+
+Your commands:
+  calc    Work out a sum
+  lights  set, get, off
+  net     vpn
+
+Options, before or after a built-in command:
+  --json         Print JSON, for scripts
+  -y, --yes      Do not ask before changes
+  -n, --dry-run  Show what would change and change nothing
+  -q, --quiet    Print only results and warnings
+  --no-color     Print without colors
+  --repo <path>  Use this config repo instead of the connected one
+  --host <name>  Act as this host instead of this machine
+  -h, --help     Print help
+  -V, --version  Print the version
+
+Run `lm <group> --help` for the commands in a group, or `lm commands` for every command.

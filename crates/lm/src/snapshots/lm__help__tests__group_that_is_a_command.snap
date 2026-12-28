@@ -1,0 +1,31 @@
+---
+source: crates/lm/src/help.rs
+expression: "page_of(\"sweep\")"
+---
+Free disk space
+
+Usage: lm sweep [task...] [--deep]
+       lm sweep <command>
+
+Arguments:
+  [task...]  Only these tasks
+
+Options:
+  --deep  Also the slow ones
+
+Example:
+  lm sweep npm --deep
+
+Commands:
+  lm sweep scan [--limit <n>]
+      Report only
+        -l, --limit <n>  Results shown (default: 20)
+
+Exit codes:
+  0  success
+  1  failure
+  2  wrong usage or invalid config
+  3  differences or problems found
+  4  confirmation needed but there is no terminal
+
+Run `lm --help` for the options every command accepts.

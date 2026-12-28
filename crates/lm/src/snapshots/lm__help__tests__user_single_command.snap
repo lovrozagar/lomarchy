@@ -1,0 +1,9 @@
+---
+source: crates/lm/src/help.rs
+expression: "page_of(\"calc\")"
+---
+Work out a sum
+
+Usage: lm calc <expression...>
+
+Runs ~/.local/bin/net and ends with its exit code.

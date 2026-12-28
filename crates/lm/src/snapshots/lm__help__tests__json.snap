@@ -1,0 +1,87 @@
+---
+source: crates/lm/src/help.rs
+expression: "serde_json::to_string_pretty(&entries).unwrap()"
+---
+[
+  {
+    "command": "window open",
+    "summary": "Open an app and wait for its window",
+    "args": [
+      {
+        "name": "app",
+        "required": true,
+        "multiple": false,
+        "values": [],
+        "help": "App name"
+      },
+      {
+        "name": "args",
+        "required": false,
+        "multiple": true,
+        "values": [],
+        "help": "Passed to the app"
+      }
+    ],
+    "options": [
+      {
+        "name": "--running",
+        "short": null,
+        "value": "move|new|leave",
+        "required": false,
+        "values": [
+          "move",
+          "new",
+          "leave"
+        ],
+        "default": "move",
+        "help": "When it is already open"
+      },
+      {
+        "name": "--title",
+        "short": null,
+        "value": "regex",
+        "required": true,
+        "values": [],
+        "default": null,
+        "help": "Window title"
+      },
+      {
+        "name": "--kind",
+        "short": null,
+        "value": "kind",
+        "required": false,
+        "values": [
+          "a",
+          "b"
+        ],
+        "default": null,
+        "help": "Kind"
+      }
+    ],
+    "source": "builtin",
+    "script": null
+  },
+  {
+    "command": "lights set",
+    "summary": "Set the lights in a room",
+    "args": [
+      {
+        "name": "room",
+        "required": true,
+        "multiple": false,
+        "values": [],
+        "help": ""
+      },
+      {
+        "name": "level",
+        "required": true,
+        "multiple": false,
+        "values": [],
+        "help": ""
+      }
+    ],
+    "options": [],
+    "source": "user",
+    "script": "~/.local/bin/my-lights"
+  }
+]

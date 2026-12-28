@@ -1,0 +1,28 @@
+---
+source: crates/lm/src/help.rs
+expression: "page_of(\"window open\")"
+---
+Open an app and wait for its window
+
+Usage: lm window open <app> [--running <move|new|leave>] --title <regex> [--kind <kind>] [-- <args...>]
+
+Arguments:
+  <app>           App name
+  [-- <args...>]  Passed to the app
+
+Options:
+  --running <move|new|leave>  When it is already open (default: move)
+  --title <regex>             Window title
+  --kind <kind>               Kind [a, b]
+
+Example:
+  lm window open browser -- https://example.com
+
+Exit codes:
+  0  success
+  1  failure
+  2  wrong usage or invalid config
+  3  differences or problems found
+  4  confirmation needed but there is no terminal
+
+Run `lm --help` for the options every command accepts.

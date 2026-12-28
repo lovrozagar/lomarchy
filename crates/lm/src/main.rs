@@ -1,13 +1,25 @@
 //! The `lm` program.
 
+mod completions;
+mod config;
+mod doctor;
+mod entry;
+mod help;
+mod list;
+mod program;
+mod user;
+
 use std::process::ExitCode;
 
-use lm_core::{Ctx, Def, cli};
+use lm_core::Def;
 
-fn commands() -> Vec<Def> {
+/// Every built-in command.
+fn builtins() -> Vec<Def> {
     [
         lm_init::commands(),
+        vec![doctor::def(), list::def(), completions::def()],
         lm_sync::commands(),
+        vec![config::def()],
         lm_apply::commands(),
         lm_secret::commands(),
         lm_clean::commands(),
@@ -18,13 +30,13 @@ fn commands() -> Vec<Def> {
 }
 
 fn main() -> ExitCode {
-    let defs = commands();
-    let matches = cli::app(&defs).get_matches();
-    match Ctx::from_env(cli::globals(&matches)) {
-        Ok(ctx) => ExitCode::from(cli::dispatch(&ctx, &defs, &matches)),
+    // Also called `lomarchy`; messages always say `lm`.
+    let args = std::iter::once("lm".into()).chain(std::env::args_os().skip(1)).collect();
+    match program::run(&builtins(), args) {
+        Ok(code) => ExitCode::from(code),
         Err(error) => {
             eprintln!("lm: {error:#}");
-            ExitCode::FAILURE
+            ExitCode::from(lm_core::failure::code(&error))
         }
     }
 }

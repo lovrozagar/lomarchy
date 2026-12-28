@@ -1,0 +1,14 @@
+---
+source: crates/lm/src/help.rs
+expression: "page_of(\"net vpn\")"
+---
+Usage: lm net vpn <command>
+
+Commands:
+  lm net vpn up <name>
+      Connect
+
+  lm net vpn down
+      Disconnect
+
+Run `lm net vpn <command> --help` for one command.

@@ -1,0 +1,11 @@
+---
+source: crates/lm/tests/doctor.rs
+expression: "run.stdout.replace(&sandbox.dir().display().to_string(), \"<dir>\")"
+---
+ok       programs  everything lm needs is installed
+ok       lm        ~/.local/bin/lm is on PATH
+ok       commands  0 of your own
+ok       config    <dir>/repo/lomarchy.jsonc is valid
+ok       repo      the upstream answers
+ok       patches   0 in place
+ok       links     no broken links among tracked files

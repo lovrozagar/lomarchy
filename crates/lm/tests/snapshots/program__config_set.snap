@@ -1,0 +1,25 @@
+---
+source: crates/lm/tests/program.rs
+expression: page.stdout
+---
+Check and write a value; comments and formatting stay
+
+Usage: lm config set <key> <value>
+
+Arguments:
+  <key>    Dotted name, such as save.schedule or files.track.0
+  <value>  JSON, or plain text
+
+Examples:
+  lm config set save.schedule daily
+  lm config set clean.staleDays 30
+  lm config set files.ignore '["*.log", "cache/"]'
+
+Exit codes:
+  0  success
+  1  failure
+  2  wrong usage or invalid config
+  3  differences or problems found
+  4  confirmation needed but there is no terminal
+
+Run `lm --help` for the options every command accepts.

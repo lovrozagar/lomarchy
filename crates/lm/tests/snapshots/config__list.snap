@@ -1,0 +1,15 @@
+---
+source: crates/lm/tests/config.rs
+expression: text
+---
+lomarchy  <dir>/repo/lomarchy.jsonc  What lm keeps in sync, and how
+bashrc    ~/.bashrc
+fix       /usr/local/bin/fix
+fix       /etc/pacman.d/hooks/fix.hook             (not on this machine)
+gone      ~/.config/gone.toml                      (not on this machine)
+samba     /etc/samba/smb.conf
+shell     ~/.config/shell/bar/                     The bar
+term      ~/.config/term/
+tiler     ~/.config/tiler/keys.lua                 Window manager
+tiler     ~/.config/tiler/looks.lua                Window manager
+tiler     ~/.config/tiler/screens.lua
