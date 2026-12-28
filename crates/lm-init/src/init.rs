@@ -19,7 +19,7 @@ use crate::{
     progress::{Progress, Step},
     remote, repo,
     scan::Lists,
-    support::{folder, is_free, is_refused},
+    support::{folder, is_free, is_refused, refused},
 };
 
 const QUESTION: &str = "Link to your config repo (Enter to create a new one):";
@@ -256,8 +256,36 @@ impl Init<'_> {
             let args = ["clone", "-q", "-o", "origin", "--", &link.url];
             access::git(ctx, parent).args(args).arg(&clone).change()
         })?;
+        self.choose_branch(&clone, link)?;
         fs::rename(&clone, &self.repo)
             .with_context(|| format!("cannot make {}", ctx.paths.tilde(&self.repo)))
+    }
+
+    /// A server can name a default branch that nobody ever pushed, often
+    /// `master`. Its clone looks empty although the config is on another branch.
+    fn choose_branch(&self, clone: &Path, link: &Link) -> Result<()> {
+        let git = self.ctx.git_at(clone);
+        if git.head().is_some() {
+            return Ok(());
+        }
+        let names =
+            git.text(&["for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin"])?;
+        let names: Vec<_> = names.lines().filter(|name| *name != "HEAD").collect();
+        let name = match names[..] {
+            [] => return Ok(()),
+            [name] => name,
+            _ => *names.iter().find(|name| ["main", "master"].contains(name)).ok_or_else(|| {
+                refused(format!(
+                    "{} has no default branch; set it on the server to one of: {}",
+                    link.url,
+                    names.join(", ")
+                ))
+            })?,
+        };
+        git.cmd()
+            .args(["checkout", "-q", "-B", name, "--track", &format!("origin/{name}")])
+            .change()
+            .run()
     }
 
     /// Brings a clone that was already here up to date when that is simple. It

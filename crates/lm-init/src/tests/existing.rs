@@ -223,3 +223,27 @@ fn yes_applies() {
     terminal.expect("PLAN").expect("Apply these changes?").send("y\n").expect("APPLIED");
     assert_eq!(terminal.finish().0, 0);
 }
+
+#[test]
+fn finds_the_config_when_the_default_branch_was_never_pushed() {
+    let mut sandbox = new_machine();
+    let url = server_repo(&sandbox, "remote.git", &[("lomarchy.jsonc", CONFIG)]);
+    git(&sandbox, "remote.git", &["symbolic-ref", "HEAD", "refs/heads/trunk"]);
+    let run = lm(&mut sandbox, &["init", &url, "--yes"]);
+    assert_eq!(run.code, 0, "{}{}", run.stdout, run.stderr);
+    assert_eq!(sandbox.read(&format!("{DEFAULT}/lomarchy.jsonc")), CONFIG);
+    let follows = git(&sandbox, DEFAULT, &["rev-parse", "--abbrev-ref", "HEAD@{upstream}"]);
+    assert_eq!(follows, "origin/main");
+}
+
+#[test]
+fn asks_for_a_default_branch_when_several_could_be_it() {
+    let mut sandbox = new_machine();
+    let url = server_repo(&sandbox, "remote.git", &[("lomarchy.jsonc", CONFIG)]);
+    git(&sandbox, "remote.git", &["branch", "-m", "main", "one"]);
+    git(&sandbox, "remote.git", &["branch", "two", "one"]);
+    git(&sandbox, "remote.git", &["symbolic-ref", "HEAD", "refs/heads/trunk"]);
+    let run = lm(&mut sandbox, &["init", &url, "--yes"]);
+    assert!(run.code != 0 && run.stderr.contains("one, two"), "{}{}", run.stdout, run.stderr);
+    assert!(!sandbox.exists(MACHINE) && !sandbox.exists(DEFAULT));
+}

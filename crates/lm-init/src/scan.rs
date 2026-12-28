@@ -64,7 +64,7 @@ const HOME_FILES: &[&str] = &[
 const EDITOR_FILES: &[&str] = &["User/settings.json", "User/keybindings.json", "User/snippets"];
 
 /// Not settings: this program's own link to the repo, and state of apps.
-const SKIP: &[&str] = &["lomarchy", "configstore", "dconf", "pulse"];
+const SKIP: &[&str] = &["lomarchy", "configstore", "dconf", "ibus", "pulse"];
 
 const LAUNCHERS: &str = ".local/share/applications";
 const MAX_FILES: usize = 1000;
