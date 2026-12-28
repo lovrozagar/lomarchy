@@ -46,6 +46,11 @@ impl Ui {
         self.json
     }
 
+    /// Whether stdout shows colors.
+    pub fn has_color(&self) -> bool {
+        self.color
+    }
+
     fn paint(on: bool, code: &str, text: &str) -> String {
         if on { format!("\x1b[{code}m{text}\x1b[0m") } else { text.to_owned() }
     }

@@ -1,0 +1,9 @@
+#!/bin/bash
+# Every fake program of the test kit is a link to this file. It logs the
+# arguments and runs what the test wrote for that name.
+name=${0##*/}
+(
+  IFS=$'\x1f'
+  printf '%s\n' "$*"
+) >>"$LM_TEST_CALLS/$name"
+. "$LM_TEST_CALLS/../fakes/$name"

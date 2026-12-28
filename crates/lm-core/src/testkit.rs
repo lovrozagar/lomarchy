@@ -5,7 +5,7 @@
 use std::{
     collections::BTreeMap,
     fs,
-    os::unix::fs::PermissionsExt,
+    os::unix::fs::symlink,
     path::{Path, PathBuf},
 };
 
@@ -39,6 +39,8 @@ const FAKES: &[&str] = &[
     "notify-send",
     "omarchy",
     "omarchy-agent-instructions",
+    "omarchy-launch-editor",
+    "omarchy-launch-webapp",
     "paccache",
     "pacman",
     "paru",
@@ -56,6 +58,7 @@ const FAKES: &[&str] = &[
     "update-desktop-database",
     "uname",
     "usermod",
+    "uwsm-app",
     "wl-copy",
     "xdg-open",
     "yay",
@@ -88,7 +91,7 @@ impl Sandbox {
     pub fn new() -> Self {
         let dir = tempfile::Builder::new().prefix("lm-test-").tempdir().unwrap();
         let path = |name: &str| dir.path().join(name).display().to_string();
-        for name in ["home", "root", "repo", "bin", "omarchy", "calls"] {
+        for name in ["home", "root", "repo", "bin", "omarchy", "calls", "fakes"] {
             fs::create_dir(dir.path().join(name)).unwrap();
         }
         let env = BTreeMap::from([
@@ -160,15 +163,15 @@ impl Sandbox {
     }
 
     /// Replaces a program with a bash script. Its arguments are logged first.
+    ///
+    /// The program is a link to a file nobody writes to. One that is written just
+    /// before it starts can fail with "text file busy", when another test starts
+    /// a process in between.
     pub fn fake(&self, name: &str, script: &str) {
+        fs::write(self.dir.path().join("fakes").join(name), format!("{script}\n")).unwrap();
         let path = self.dir.path().join("bin").join(name);
-        let text = format!(
-            "#!/bin/bash\n(IFS=$'\\x1f'; printf '%s\\n' \"$*\") >>\"$LM_TEST_CALLS/{name}\"\n{script}\n"
-        );
-        // Replacing instead of rewriting avoids "text file busy".
         let _ = fs::remove_file(&path);
-        fs::write(&path, text).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        symlink(concat!(env!("CARGO_MANIFEST_DIR"), "/testkit/fake"), path).unwrap();
     }
 
     /// Makes a fake program missing. A real one in `/usr/bin` still counts.

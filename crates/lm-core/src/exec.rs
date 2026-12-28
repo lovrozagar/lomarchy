@@ -4,8 +4,9 @@ use std::{
     ffi::{OsStr, OsString},
     fs::File,
     io::{IsTerminal, Write},
+    os::unix::process::ExitStatusExt,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Command, ExitStatus, Stdio},
 };
 
 use anyhow::{Context, Result, bail};
@@ -20,11 +21,13 @@ pub struct Cmd<'a> {
     envs: Vec<(String, String)>,
     cwd: Option<PathBuf>,
     input: Option<Vec<u8>>,
+    keep_stdin: bool,
     change: bool,
 }
 
 #[derive(Clone, Debug)]
 pub struct Output {
+    /// 128 and the number when a signal ended it, as in a shell.
     pub code: i32,
     pub stdout: String,
     pub stderr: String,
@@ -45,6 +48,7 @@ impl<'a> Cmd<'a> {
             envs: vec![],
             cwd: None,
             input: None,
+            keep_stdin: false,
             change: false,
         }
     }
@@ -71,6 +75,13 @@ impl<'a> Cmd<'a> {
 
     pub fn input(mut self, bytes: impl Into<Vec<u8>>) -> Self {
         self.input = Some(bytes.into());
+        self
+    }
+
+    /// Lets `status` and `run` pass on whatever stdin is, also a pipe. For the
+    /// user's own commands, as in `echo 1 | lm mine`.
+    pub fn keep_stdin(mut self) -> Self {
+        self.keep_stdin = true;
         self
     }
 
@@ -139,7 +150,7 @@ impl<'a> Cmd<'a> {
             let _ = writer.join();
         }
         Ok(Output {
-            code: output.status.code().unwrap_or(-1),
+            code: code(output.status),
             stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
         })
@@ -177,7 +188,7 @@ impl<'a> Cmd<'a> {
         let terminal = || self.ctx.ui.has_terminal().then(|| File::open("/dev/tty").ok()).flatten();
         if self.input.is_some() {
             command.stdin(Stdio::piped());
-        } else if !std::io::stdin().is_terminal() {
+        } else if !self.keep_stdin && !std::io::stdin().is_terminal() {
             command.stdin(terminal().map_or_else(Stdio::null, Stdio::from));
         }
         if self.ctx.opts.json {
@@ -188,7 +199,7 @@ impl<'a> Cmd<'a> {
         if let (Some(bytes), Some(mut stdin)) = (&self.input, child.stdin.take()) {
             let _ = stdin.write_all(bytes);
         }
-        Ok(child.wait()?.code().unwrap_or(-1))
+        Ok(code(child.wait()?))
     }
 
     /// Like `status`, but a failure is an error.
@@ -199,4 +210,8 @@ impl<'a> Cmd<'a> {
             code => bail!("{line} failed with exit code {code}"),
         }
     }
+}
+
+fn code(status: ExitStatus) -> i32 {
+    status.code().unwrap_or_else(|| 128 + status.signal().unwrap_or(0))
 }

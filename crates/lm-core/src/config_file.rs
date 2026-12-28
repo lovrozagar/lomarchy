@@ -1,6 +1,7 @@
 //! Reading and editing `lomarchy.jsonc` without losing comments or formatting.
 //!
-//! Keys are dotted: `save.schedule`, `files.track.0`, `scenes.work.script`.
+//! Keys are dotted: `save.schedule`, `files.track.0`, `scenes.work.script`. A
+//! part with a dot in it is quoted: `hosts."pc.example.com".files`.
 
 use std::path::{Path, PathBuf};
 
@@ -12,6 +13,7 @@ use jsonc_parser::{
     cst::{CstInputValue, CstNode, CstObject, CstRootNode},
 };
 use serde_json::Value;
+use serde_path_to_error::Segment;
 
 use crate::{
     config::{Config, invalid},
@@ -20,6 +22,64 @@ use crate::{
 };
 
 pub const NAME: &str = "lomarchy.jsonc";
+
+/// JSON with comments and trailing commas, and nothing else that would confuse
+/// an editor or another reader.
+const SYNTAX: ParseOptions = ParseOptions {
+    allow_comments: true,
+    allow_trailing_commas: true,
+    allow_loose_object_property_names: false,
+    allow_missing_commas: false,
+    allow_single_quoted_strings: false,
+    allow_hexadecimal_numbers: false,
+    allow_unary_plus_numbers: false,
+    allow_bare_decimal_point_numbers: false,
+    allow_non_finite_numbers: false,
+    allow_extended_string_escapes: false,
+};
+
+/// One part of a key, quoted if it has to be.
+pub fn part(name: &str) -> String {
+    if name.is_empty() || name.contains(['.', '"']) {
+        format!("\"{}\"", name.replace('"', "\"\""))
+    } else {
+        name.to_owned()
+    }
+}
+
+/// The parts of a dotted key. Inside quotes, `""` is one quote.
+fn parts(key: &str) -> Result<Vec<String>> {
+    let wrong = || Failure::usage(format!("`{key}` is not a valid key"));
+    let mut parts = vec![];
+    let mut rest = key;
+    loop {
+        let mut part = String::new();
+        if let Some(mut quoted) = rest.strip_prefix('"') {
+            loop {
+                let end = quoted.find('"').ok_or_else(wrong)?;
+                part += &quoted[..end];
+                quoted = &quoted[end + 1..];
+                let Some(more) = quoted.strip_prefix('"') else { break };
+                part.push('"');
+                quoted = more;
+            }
+            rest = quoted;
+        } else {
+            let end = rest.find('.').unwrap_or(rest.len());
+            part += &rest[..end];
+            rest = &rest[end..];
+            if part.is_empty() {
+                return Err(wrong());
+            }
+        }
+        parts.push(part);
+        match rest.strip_prefix('.') {
+            Some(more) => rest = more,
+            None if rest.is_empty() => return Ok(parts),
+            None => return Err(wrong()),
+        }
+    }
+}
 
 /// The text of a config, with edits that keep everything around them.
 /// Every edit is validated; an invalid one leaves the text unchanged.
@@ -59,7 +119,7 @@ impl ConfigFile {
         if key.is_empty() {
             return Ok(value);
         }
-        lookup(&value, key)
+        lookup(&value, &parts(key)?)
             .cloned()
             .ok_or_else(|| Failure::usage(format!("`{key}` is not set and is not a known property")))
     }
@@ -143,11 +203,11 @@ impl ConfigFile {
     /// The value written in the file at `key`, without defaults.
     pub fn written(&self, key: &str) -> Result<Option<Value>> {
         let value = value(&self.text, NAME)?;
-        Ok(lookup(&value, key).cloned())
+        Ok(lookup(&value, &parts(key)?).cloned())
     }
 
     fn edit(&mut self, change: impl FnOnce(&CstRootNode) -> Result<()>) -> Result<()> {
-        let root = CstRootNode::parse(&self.text, &ParseOptions::default())
+        let root = CstRootNode::parse(&self.text, &SYNTAX)
             .map_err(|error| Failure::usage(format!("{NAME}: {error}")))?;
         change(&root).map_err(|error| Failure::usage(format!("{error:#}")))?;
         let text = root.to_string();
@@ -183,7 +243,7 @@ fn replace(element: CstNode, value: CstInputValue) {
 
 /// The container holding the last part of `key`, and that part.
 fn parent(root: &CstRootNode, key: &str) -> Result<(CstNode, String)> {
-    let parts: Vec<&str> = key.split('.').collect();
+    let parts = parts(key)?;
     let (last, way) = parts.split_last().context("empty key")?;
     let object: CstObject = root.object_value_or_set();
     let mut node: CstNode = object.into();
@@ -209,7 +269,7 @@ fn parent(root: &CstRootNode, key: &str) -> Result<(CstNode, String)> {
             return Err(Failure::usage(format!("`{key}` goes through a value that is not an object")));
         };
     }
-    Ok((node, (*last).to_owned()))
+    Ok((node, last.clone()))
 }
 
 fn input(value: &Value) -> CstInputValue {
@@ -225,8 +285,8 @@ fn input(value: &Value) -> CstInputValue {
     }
 }
 
-fn lookup<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
-    key.split('.').try_fold(value, |at, part| match at {
+fn lookup<'a>(value: &'a Value, parts: &[String]) -> Option<&'a Value> {
+    parts.iter().try_fold(value, |at, part| match at {
         Value::Object(map) => map.get(part),
         Value::Array(items) => items.get(part.parse::<usize>().ok()?),
         _ => None,
@@ -238,8 +298,8 @@ fn line(text: &str, offset: usize) -> usize {
 }
 
 fn value(text: &str, name: &str) -> Result<Value> {
-    let parsed = jsonc_parser::parse_to_ast(text, &CollectOptions::default(), &ParseOptions::default())
-        .map_err(|error| {
+    let parsed =
+        jsonc_parser::parse_to_ast(text, &CollectOptions::default(), &SYNTAX).map_err(|error| {
             invalid(name, &[(line(text, error.range().start), error.kind().to_string())])
         })?;
     let ast = parsed.value.ok_or_else(|| invalid(name, &[(1, "the file is empty".into())]))?;
@@ -249,7 +309,7 @@ fn value(text: &str, name: &str) -> Result<Value> {
 /// Parses and validates, naming the line of each problem.
 pub fn parse(text: &str, name: &str) -> Result<Config> {
     let value = value(text, name)?;
-    let parsed = jsonc_parser::parse_to_ast(text, &CollectOptions::default(), &ParseOptions::default())
+    let parsed = jsonc_parser::parse_to_ast(text, &CollectOptions::default(), &SYNTAX)
         .expect("parsed just above");
     let ast = parsed.value.expect("not empty, checked above");
     let locate = |key: &str| line(text, offset(&ast, key));
@@ -258,24 +318,28 @@ pub fn parse(text: &str, name: &str) -> Result<Config> {
         return Err(invalid(name, &[(line(text, offset), format!("`{key}` is written twice"))]));
     }
     let config: Config = serde_path_to_error::deserialize(value).map_err(|error| {
-        let path = error.path().to_string().replace('[', ".").replace(']', "");
-        let path = if path == "." { String::new() } else { path };
+        let mut path: Vec<_> = error
+            .path()
+            .iter()
+            .filter_map(|segment| match segment {
+                Segment::Seq { index } => Some(index.to_string()),
+                Segment::Map { key } => Some(part(key)),
+                Segment::Enum { variant } => Some(part(variant)),
+                Segment::Unknown => None,
+            })
+            .collect();
         let message = error.inner().to_string();
         // An unknown property is reported at its parent, so point at the property.
         let unknown = message
             .strip_prefix("unknown field `")
             .and_then(|rest| rest.split_once('`'))
-            .map(|(field, _)| field.to_owned());
-        let key = match unknown {
-            Some(field) if path.rsplit('.').next() != Some(&field) => {
-                if path.is_empty() {
-                    field
-                } else {
-                    format!("{path}.{field}")
-                }
-            }
-            _ => path,
-        };
+            .map(|(field, _)| part(field));
+        if let Some(field) = unknown
+            && path.last() != Some(&field)
+        {
+            path.push(field);
+        }
+        let key = path.join(".");
         let message = if key.is_empty() { message } else { format!("{key}: {message}") };
         invalid(name, &[(locate(&key), message)])
     })?;
@@ -291,11 +355,11 @@ pub fn parse(text: &str, name: &str) -> Result<Config> {
 fn offset(ast: &Ast, key: &str) -> usize {
     let mut at = ast;
     let mut start = ast.range().start;
-    for part in key.split('.').filter(|part| !part.is_empty()) {
+    for part in parts(key).unwrap_or_default() {
         match at {
             Ast::Object(object) => {
                 let Some(property) =
-                    object.properties.iter().find(|property| property.name.as_str() == part)
+                    object.properties.iter().find(|property| property.name.as_str() == part.as_str())
                 else {
                     break;
                 };

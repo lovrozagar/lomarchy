@@ -6,7 +6,7 @@ use anyhow::Result;
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::{failure::Failure, size::Size};
+use crate::{config_file::part, failure::Failure, size::Size};
 
 /// Declares a settings struct whose missing properties take these defaults.
 macro_rules! settings {
@@ -563,12 +563,12 @@ impl Config {
             }
         }
         for (name, host) in &self.hosts {
-            check(format!("hosts.{name}"), name_problem(name));
+            check(format!("hosts.{}", part(name)), name_problem(name));
             for (index, path) in host.files.iter().enumerate() {
-                check(format!("hosts.{name}.files.{index}"), path_problem(path, true));
+                check(format!("hosts.{}.files.{index}", part(name)), path_problem(path, true));
             }
             for (index, path) in host.system.iter().enumerate() {
-                check(format!("hosts.{name}.system.{index}"), path_problem(path, false));
+                check(format!("hosts.{}.system.{index}", part(name)), path_problem(path, false));
             }
         }
         for (index, name) in self.system.patches.iter().enumerate() {
@@ -586,7 +586,7 @@ impl Config {
             );
         }
         for (name, scene) in &self.scenes {
-            check(format!("scenes.{name}.script"), path_problem(&scene.script, true));
+            check(format!("scenes.{}.script", part(name)), path_problem(&scene.script, true));
         }
         for (index, pattern) in self.save.secret_patterns.iter().enumerate() {
             check(
@@ -615,8 +615,8 @@ fn path_problem(path: &str, relative: bool) -> Option<String> {
     if path.is_empty() {
         return Some("the path is empty".into());
     }
-    if parts.components().any(|part| matches!(part, Component::ParentDir)) || path == "." {
-        return Some(format!("`{path}` may not contain `..` or be `.`"));
+    if parts.components().any(|part| matches!(part, Component::ParentDir | Component::CurDir)) {
+        return Some(format!("`{path}` may not contain `..` or start with `.` as a folder"));
     }
     match (relative, parts.is_absolute()) {
         (true, true) => Some(format!("`{path}` must be relative, without a leading `/`")),

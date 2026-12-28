@@ -73,6 +73,33 @@ fn an_unconnected_machine_says_so() {
 }
 
 #[test]
+fn a_signal_gives_the_code_a_shell_gives() {
+    let sandbox = Sandbox::new();
+    let ctx = sandbox.ctx();
+    assert_eq!(ctx.cmd("bash").args(["-c", "kill -TERM $$"]).capture().unwrap().code, 143);
+}
+
+#[test]
+fn one_lock_at_a_time() {
+    let mut sandbox = Sandbox::new();
+    let held = sandbox.ctx().lock().unwrap();
+    assert!(sandbox.ctx().lock().is_err());
+    drop(held);
+    sandbox.ctx().lock().unwrap();
+    sandbox.opts.dry_run = true;
+    sandbox.ctx().lock().unwrap();
+}
+
+#[test]
+fn other_options_keep_the_environment() {
+    let mut sandbox = Sandbox::new();
+    sandbox.set_env("X", "a b\nc");
+    let ctx = sandbox.ctx().with_opts(|opts| opts.yes = true).unwrap();
+    assert!(ctx.ui.confirm("?").unwrap());
+    assert_eq!(ctx.env("X"), Some("a b\nc"));
+}
+
+#[test]
 fn git_counts_unpushed_work() {
     let sandbox = Sandbox::new();
     sandbox.add_remote();

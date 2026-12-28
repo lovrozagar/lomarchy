@@ -1,4 +1,4 @@
-use lm_core::{Config, ConfigFile, Size, config::*, failure};
+use lm_core::{Config, ConfigFile, Size, config::*, config_file, failure};
 use serde_json::json;
 use std::path::Path;
 
@@ -86,6 +86,8 @@ fn problems_name_their_line() {
             ":5: files.track.1: `/etc/x` must be relative",
         ),
         ("{\n  \"version\": 1,\n  \"files\": { \"track\": [\"../x\"] }\n}", ":3: files.track.0:"),
+        // Spelled like this, a secret would not be recognized as one.
+        ("{\n  \"version\": 1,\n  \"secrets\": { \"track\": [\"./x\"] }\n}", ":3: secrets.track.0:"),
         ("{\n  \"version\": 1,\n  \"system\": { \"track\": [\"etc/x\"] }\n}", "must be absolute"),
         ("{\n  \"version\": 1,\n  \"version\": 1\n}", ":3: `version` is written twice"),
         ("{\n  \"version\": 1,\n  \"files\": [\n}", ":4:"),
@@ -163,6 +165,42 @@ fn get_fills_in_defaults() {
     assert_eq!(config.get("save.maxFileSize").unwrap(), json!("5MB"));
     assert_eq!(config.written("save.push").unwrap(), None);
     assert!(config.get("save.nope").is_err());
+}
+
+#[test]
+fn a_quoted_part_may_have_dots() {
+    let mut config = file(r#"{ "version": 1, "hosts": { "pc.example.com": { "files": ["a"] } } }"#);
+    let key = format!("hosts.{}.files", config_file::part("pc.example.com"));
+    assert_eq!(key, r#"hosts."pc.example.com".files"#);
+    assert_eq!(config.get(&key).unwrap(), json!(["a"]));
+    assert!(config.push(&key, &json!("b")).unwrap() && config.pull(&key, &json!("a")).unwrap());
+    config.set(r#"hosts."new.host".files"#, &json!(["c"])).unwrap();
+    let hosts = config.config().unwrap().hosts;
+    assert_eq!(
+        (&hosts["pc.example.com"].files, &hosts["new.host"].files),
+        (&vec!["b".into()], &vec!["c".into()])
+    );
+    for key in ["a..b", ".a", "a.", "\"a", "\"a\"b"] {
+        assert_eq!(failure::code(&config.written(key).expect_err(key)), failure::USAGE);
+    }
+    let message = error("{ \"version\": 1, \"hosts\": {\n \"a.b\": { \"files\": [\n\"/x\"] } } }");
+    assert!(message.contains(r#":3: hosts."a.b".files.0:"#), "{message}");
+    let message = error("{ \"version\": 1, \"hosts\": {\n \"a.b\": {\n \"nope\": 1 } } }");
+    assert!(message.contains(r#":3: hosts."a.b".nope:"#), "{message}");
+}
+
+#[test]
+fn only_comments_and_trailing_commas_are_added_to_json() {
+    assert!(Config::parse("{ // a\n \"version\": 1, /* b */ }", "x").is_ok());
+    for text in [
+        "{ version: 1 }",
+        "{ 'version': 1 }",
+        "{ \"version\": 0x1 }",
+        "{ \"version\": +1 }",
+        "{ \"version\": 1 \"files\": {} }",
+    ] {
+        error(text);
+    }
 }
 
 /// `LM_UPDATE_SCHEMA=1 cargo test -p lm-core` rewrites the file.

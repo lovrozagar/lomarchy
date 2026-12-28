@@ -1,4 +1,9 @@
-use std::collections::BTreeSet;
+use std::{
+    collections::BTreeSet,
+    fs::{Permissions, set_permissions},
+    os::unix::fs::{PermissionsExt, symlink},
+    path::Path,
+};
 
 use lm_core::{
     Record, Side,
@@ -59,6 +64,75 @@ fn a_failed_package_stays_in_the_repo() {
     record.settle_list(List::Packages, &set(&["a"]), &repo);
     assert_eq!(record.merge_list(List::Packages, &set(&["a"]), &repo), repo);
     assert_eq!(record.merge_list(List::Packages, &set(&["new"]), &repo), set(&["broken", "new"]));
+}
+
+#[test]
+fn what_was_synced_and_is_left_on_one_side_stays_known() {
+    let mut record = Record::default();
+    record.lists.insert(List::Packages, set(&["kept", "gone-here", "gone-there", "gone"]));
+    let (here, repo) = (set(&["kept", "gone-there"]), set(&["kept", "gone-here"]));
+    record.settle_list(List::Packages, &here, &repo);
+    assert_eq!(record.lists[&List::Packages], set(&["kept", "gone-here", "gone-there"]));
+    assert_eq!(record.merge_list(List::Packages, &here, &repo), set(&["kept"]));
+}
+
+#[test]
+fn some_files_are_never_copied() {
+    let sandbox = Sandbox::new();
+    sandbox.config(
+        r#"{ "version": 1,
+          "files": { "track": ["d", ".local/state/lomarchy", ".config/lomarchy"], "ignore": ["*.log"] },
+          "secrets": { "track": ["d/token", "d/keys"] } }"#,
+    );
+    for path in ["d/a", "d/token", "d/keys/one", "d/tool/.git/HEAD", "d/tool/x", "real/x"] {
+        sandbox.write(&format!("home/{path}"), "1");
+    }
+    for path in ["d/token", "d/old.log", "d/link/x"] {
+        sandbox.write(&format!("repo/home/{path}"), "1");
+    }
+    sandbox.write("home/.local/state/lomarchy/x", "1");
+    symlink("../real", sandbox.home().join("d/link")).unwrap();
+    let ctx = sandbox.ctx();
+    let scan = tracked::scan(&ctx, &ctx.config().unwrap(), &Record::default()).unwrap();
+    assert_eq!(
+        sides(&scan.entries),
+        [
+            ("home:d/a", Side::Here),
+            ("home:d/link", Side::Here),
+            ("home:d/link/x", Side::Repo),
+            ("home:d/tool/x", Side::Here),
+        ]
+    );
+    let stale: Vec<_> = scan.stale.iter().map(|stale| stale.path.as_str()).collect();
+    assert_eq!(stale, ["d/token", "d/old.log"]);
+    assert_eq!(scan.checkouts, [(tracked::Scope::Home, "d/tool".to_owned())]);
+}
+
+#[test]
+fn what_may_not_be_read_is_left_alone() {
+    let sandbox = Sandbox::new();
+    sandbox.config(r#"{ "version": 1, "files": { "track": ["d"] } }"#);
+    let file = sandbox.write("home/d/file", "1");
+    sandbox.write("home/d/ok", "1");
+    let folder = sandbox.write("home/d/shut/x", "1").parent().unwrap().to_owned();
+    sandbox.write("repo/home/d/file", "2");
+    sandbox.write("repo/home/d/shut/x", "2");
+    let mode = |path: &Path, mode| set_permissions(path, Permissions::from_mode(mode)).unwrap();
+    mode(&file, 0o000);
+    mode(&folder, 0o000);
+    let ctx = sandbox.ctx();
+    let scan = tracked::scan(&ctx, &ctx.config().unwrap(), &Record::default());
+    mode(&folder, 0o755);
+    let scan = scan.unwrap();
+    assert_eq!(
+        sides(&scan.entries),
+        [("home:d/file", Side::Same), ("home:d/ok", Side::Here), ("home:d/shut/x", Side::Same)]
+    );
+    let skipped: Vec<_> = scan.entries.iter().map(Entry::skipped).collect();
+    assert_eq!(skipped, [true, false, true]);
+    let shut: Vec<_> = scan.unreadable.iter().map(|item| item.path.as_str()).collect();
+    assert_eq!(shut, ["d/file", "d/shut"]);
+    assert!(scan.unreadable[0].reason.contains("denied"), "{}", scan.unreadable[0].reason);
 }
 
 #[test]

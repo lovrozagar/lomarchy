@@ -2,10 +2,11 @@
 
 use std::{
     collections::BTreeMap,
+    fs::{File, TryLockError},
     path::{Path, PathBuf},
 };
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -66,6 +67,35 @@ impl Ctx {
         };
         let ui = Ui::new(&opts, &env);
         Ok(Self { paths, ui, opts, env })
+    }
+
+    /// The same machine and environment with other options.
+    pub fn with_opts(&self, change: impl FnOnce(&mut Globals)) -> Result<Self> {
+        let mut opts = self.opts.clone();
+        change(&mut opts);
+        Self::new(opts, self.env.clone())
+    }
+
+    /// Held while something changes the config repo, the record or the tracked
+    /// files, and freed when dropped. Another `lm` that wants it fails at once.
+    pub fn lock(&self) -> Result<Option<File>> {
+        if self.opts.dry_run {
+            return Ok(None);
+        }
+        std::fs::create_dir_all(self.paths.state())?;
+        let file = File::create(self.paths.state().join("lock"))?;
+        match file.try_lock() {
+            Ok(()) => Ok(Some(file)),
+            Err(TryLockError::WouldBlock) => {
+                bail!("another lm is saving or applying; try again when it is done")
+            }
+            Err(TryLockError::Error(error)) => Err(error).context("cannot lock the config repo"),
+        }
+    }
+
+    /// The folder this program is in.
+    pub fn program_folder(&self) -> Option<PathBuf> {
+        std::env::current_exe().ok()?.parent().map(Path::to_owned)
     }
 
     pub fn env(&self, key: &str) -> Option<&str> {

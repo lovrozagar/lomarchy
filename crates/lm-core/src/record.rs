@@ -96,10 +96,13 @@ impl Record {
         }
     }
 
-    /// Call after a sync for each list. An item that failed to install is on one
-    /// side only, so it is not remembered and never counts as removed here.
+    /// Call after a sync for each list. An item that failed to install was never
+    /// on both sides, so it is not remembered and never counts as removed here.
+    /// One that was, and is left on one side, stays known. Otherwise the next save
+    /// would take one removed in the repo for new, or forget a removal here.
     pub fn settle_list(&mut self, list: List, here: &BTreeSet<String>, repo: &BTreeSet<String>) {
-        self.lists.insert(list, here & repo);
+        let last = self.lists.remove(&list).unwrap_or_default();
+        self.lists.insert(list, &(here & repo) | &(&last & &(here | repo)));
     }
 
     /// The list the repo should hold after a save: the repo's own items, plus

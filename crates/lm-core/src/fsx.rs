@@ -95,3 +95,34 @@ pub fn fingerprint(path: &Path) -> Result<Option<String>> {
     let kind = if meta.permissions().mode() & 0o100 != 0 { "exec" } else { "file" };
     Ok(Some(format!("{kind}:{}", sha256(&bytes))))
 }
+
+/// Files and links below a folder, relative to it and sorted. Empty when it is
+/// no folder.
+pub fn below(dir: &Path) -> Result<Vec<PathBuf>> {
+    let mut found = vec![];
+    let mut open = vec![PathBuf::new()];
+    while let Some(name) = open.pop() {
+        let path = dir.join(&name);
+        if !fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir()) {
+            if !name.as_os_str().is_empty() {
+                found.push(name);
+            }
+            continue;
+        }
+        let read = || format!("cannot read {}", path.display());
+        for child in fs::read_dir(&path).with_context(read)? {
+            open.push(name.join(child.with_context(read)?.file_name()));
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
+/// Whether this is the temporary name used above, left when `lm` was killed.
+pub fn is_leftover(path: &Path) -> bool {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let Some((base, numbers)) = name.rsplit_once(".lm-") else { return false };
+    let number = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    base.starts_with('.')
+        && numbers.split_once('-').is_some_and(|(pid, count)| number(pid) && number(count))
+}
