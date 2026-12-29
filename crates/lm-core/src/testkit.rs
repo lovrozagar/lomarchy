@@ -171,7 +171,10 @@ impl Sandbox {
         fs::write(self.dir.path().join("fakes").join(name), format!("{script}\n")).unwrap();
         let path = self.dir.path().join("bin").join(name);
         let _ = fs::remove_file(&path);
-        symlink(concat!(env!("CARGO_MANIFEST_DIR"), "/testkit/fake"), path).unwrap();
+        // Without it the next program in PATH would run: the real one.
+        let fake = concat!(env!("CARGO_MANIFEST_DIR"), "/testkit/fake");
+        assert!(Path::new(fake).is_file(), "{fake} is gone; if the checkout moved, run cargo clean");
+        symlink(fake, path).unwrap();
     }
 
     /// Makes a fake program missing. A real one in `/usr/bin` still counts.

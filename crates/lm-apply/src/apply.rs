@@ -374,6 +374,9 @@ fn decrypt(work: &mut Work, kept: &[String], backup: &Backup) -> Result<()> {
     for (path, reason) in done.skipped {
         work.fail(format!("secret ~/{path}: {reason}"));
     }
+    if !done.declined.is_empty() {
+        work.ctx.ui.info("Secrets were skipped. The next lm apply asks for the passphrase again.");
+    }
     // At once, or an interruption would leave the secrets as changed on both sides.
     work.record.write()
 }

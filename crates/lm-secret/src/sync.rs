@@ -279,7 +279,11 @@ pub fn apply(
         return Ok(done);
     }
     let key = match open_key(&store, ask) {
-        Ok(key) => key,
+        Ok(Some(key)) => key,
+        Ok(None) => {
+            done.declined = locked.into_iter().map(|item| item.path).collect();
+            return Ok(done);
+        }
         Err(reason) => {
             done.skipped.extend(locked.into_iter().map(|item| (item.path, reason.clone())));
             return Ok(done);
@@ -301,16 +305,16 @@ pub fn apply(
     Ok(done)
 }
 
-/// The key, or the reason there is none.
-fn open_key(store: &Store, ask: Option<Ask>) -> Result<Box<pq::Identity>, String> {
+/// The key, or nothing if the passphrase was skipped, or the reason there is none.
+fn open_key(store: &Store, ask: Option<Ask>) -> Result<Option<Box<pq::Identity>>, String> {
     if !store.has_key() {
         return Err("secrets/key.age is missing from the config repo".into());
     }
     let ask = ask.ok_or("a terminal is needed to type the secrets passphrase")?;
     match passphrase::unlock(store, ask) {
-        Ok(Unlocked::Key(key)) => Ok(key),
+        Ok(Unlocked::Key(key)) => Ok(Some(key)),
         Ok(Unlocked::Wrong) => Err("wrong passphrase".into()),
-        Ok(Unlocked::Skipped) => Err("no passphrase was typed".into()),
+        Ok(Unlocked::Skipped) => Ok(None),
         Err(error) => Err(format!("{error:#}")),
     }
 }

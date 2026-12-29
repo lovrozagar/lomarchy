@@ -198,3 +198,15 @@ fn a_short_passphrase_is_fine() {
     assert_eq!(code, 0, "{text}");
     assert!(apply(&sandbox, &["abc"]).contains(r#""restored":[".ssh/id_test"]"#));
 }
+
+#[test]
+fn skipping_the_passphrase_is_not_a_failure() {
+    let sandbox = sandbox();
+    init(&sandbox);
+    let text = apply(&sandbox, &[""]);
+    assert!(
+        text.contains(r#""skipped":[]"#) && text.contains(r#""declined":[".ssh/id_test"]"#),
+        "{text}"
+    );
+    assert!(!sandbox.exists("home/.ssh/id_test"));
+}

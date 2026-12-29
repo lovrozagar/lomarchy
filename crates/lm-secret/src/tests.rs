@@ -327,7 +327,8 @@ fn enter_skips_the_secrets() {
     init(&sandbox);
     new_machine(&sandbox);
     let (applied, asked) = apply(&sandbox, &[""], &[]);
-    assert_eq!((applied.restored.len(), applied.skipped.len(), asked), (0, 1, 1));
+    assert_eq!((applied.restored.len(), applied.skipped.len(), asked), (0, 0, 1));
+    assert_eq!(applied.declined, ["a"]);
 }
 
 #[test]

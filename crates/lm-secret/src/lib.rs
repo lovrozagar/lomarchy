@@ -30,6 +30,8 @@ pub struct Applied {
     pub removed: Vec<String>,
     /// Path and reason, such as a wrong passphrase or no terminal.
     pub skipped: Vec<(String, String)>,
+    /// Left encrypted, because Enter was pressed instead of a passphrase.
+    pub declined: Vec<String>,
 }
 
 /// Every tracked secret that differs from the last sync. One that cannot be
