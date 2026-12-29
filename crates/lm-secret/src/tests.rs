@@ -232,9 +232,12 @@ fn save_leaves_a_conflict_alone() {
 }
 
 #[test]
-fn save_without_a_key_names_init() {
+fn save_without_a_key_leaves_secrets_out() {
     let sandbox = sandbox(&["a"]);
-    assert!(error(try_save(&sandbox)).contains("lm secret init"));
+    sandbox.write("home/a", "private");
+    let (ctx, config) = (sandbox.ctx(), sandbox.ctx().config().unwrap());
+    assert!(!crate::check(&ctx, &config).unwrap());
+    assert!(save(&sandbox).is_empty() && !sandbox.exists("repo/secrets"));
     track(&sandbox, &[]);
     assert!(save(&sandbox).is_empty());
     assert!(!sandbox.exists("repo/secrets"));
@@ -634,27 +637,6 @@ fn a_failed_or_interrupted_rotate_leaves_the_old_state() {
 }
 
 // --- passphrases
-
-#[test]
-fn short_passphrases_are_refused() {
-    assert!(passphrase::check(&pass("elevenchars")).is_err());
-    assert!(passphrase::check(&pass("žžžžžžžžžžž")).is_err(), "characters, not bytes");
-    assert!(passphrase::check(&pass("            ")).is_err());
-    assert!(passphrase::check(&pass("twelve chars")).is_ok());
-}
-
-#[test]
-fn six_random_words() {
-    use age::secrecy::ExposeSecret;
-    let list: Vec<_> = passphrase::WORDS.lines().collect();
-    let distinct: std::collections::BTreeSet<_> = list.iter().collect();
-    assert_eq!((list.len(), distinct.len()), (2048, 2048));
-    assert!(list.iter().all(|word| word.len() <= 8 && word.chars().all(|c| c.is_ascii_lowercase())));
-    let words = passphrase::random_words().unwrap();
-    assert_eq!(words.expose_secret().split(' ').filter(|word| list.contains(word)).count(), 6);
-    assert!(words.expose_secret() != passphrase::random_words().unwrap().expose_secret());
-    assert!(passphrase::check(&words).is_ok());
-}
 
 #[test]
 fn debug_output_shows_no_secret() {

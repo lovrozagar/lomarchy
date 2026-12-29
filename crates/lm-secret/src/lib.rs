@@ -38,14 +38,19 @@ pub fn changes(ctx: &Ctx, config: &Config, record: &Record) -> Result<Vec<Change
     sync::changes(ctx, config, record)
 }
 
-/// Fails when [`save`] cannot encrypt, so a caller can stop before it changes
-/// anything.
-pub fn check(ctx: &Ctx, config: &Config) -> Result<()> {
+/// Whether [`save`] will save secrets: not without a key, because its passphrase
+/// was skipped. Fails when it cannot encrypt, so a caller can stop before it
+/// changes anything.
+pub fn check(ctx: &Ctx, config: &Config) -> Result<bool> {
     let paths = sync::tracked(config);
     if paths.is_empty() {
-        return Ok(());
+        return Ok(true);
     }
-    sync::check(&store::Store::open(ctx)?, config, &paths).map(drop)
+    let saves = sync::check(&store::Store::open(ctx)?, config, &ctx.record()?, &paths)?.is_some();
+    if !saves {
+        ctx.ui.warn("secrets are not saved, because there is no key for them; lm secret init makes one");
+    }
+    Ok(saves)
 }
 
 /// Encrypts what changed here into the repo and updates the record, which the

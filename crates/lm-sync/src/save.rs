@@ -61,14 +61,14 @@ fn save(ctx: &Ctx, options: &SaveOptions) -> Result<Report> {
     if commit {
         repo::check(&git)?;
     }
-    lm_secret::check(ctx, &config)?;
+    let with_secrets = lm_secret::check(ctx, &config)?;
     let _lock = ctx.lock()?;
     if !ctx.opts.dry_run {
         files::remove_leftovers(&git.dir)?;
     }
     let mut record = ctx.record()?;
     let found = tracked::scan(ctx, &config, &record)?;
-    let secrets = lm_secret::changes(ctx, &config, &record)?;
+    let secrets = if with_secrets { lm_secret::changes(ctx, &config, &record)? } else { vec![] };
     stop_on_conflicts(&found, &secrets)?;
 
     let host = ctx.host()?;

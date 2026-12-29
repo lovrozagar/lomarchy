@@ -145,7 +145,7 @@ pub fn save(ctx: &Ctx, config: &Config, record: &mut Record) -> Result<Vec<Strin
     if paths.is_empty() {
         return Ok(saved);
     }
-    let recipient = check(&store, config, &paths)?;
+    let Some(recipient) = check(&store, config, record, &paths)? else { return Ok(saved) };
     for item in items(ctx, &store, config, record)? {
         if warn_blocked(ctx, &item) {
             continue;
@@ -170,7 +170,13 @@ pub fn save(ctx: &Ctx, config: &Config, record: &mut Record) -> Result<Vec<Strin
 }
 
 /// What saving `paths` needs: a key, and no plain copy of a secret in the repo.
-pub fn check(store: &Store, config: &Config, paths: &[String]) -> Result<pq::Recipient> {
+/// Nothing when no key was ever made; a lost one is an error.
+pub fn check(
+    store: &Store,
+    config: &Config,
+    record: &Record,
+    paths: &[String],
+) -> Result<Option<pq::Recipient>> {
     for path in paths {
         if let Some(entry) = copied_by(config, path) {
             return Err(Failure::usage(format!(
@@ -179,7 +185,10 @@ pub fn check(store: &Store, config: &Config, paths: &[String]) -> Result<pq::Rec
             )));
         }
     }
-    store.recipient()
+    if store.is_empty() && record.secrets.is_empty() {
+        return Ok(None);
+    }
+    store.recipient().map(Some)
 }
 
 /// Deletes the encrypted copies of files taken off the list, if they are still

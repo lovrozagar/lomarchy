@@ -30,7 +30,8 @@ fn build() -> Command {
         .subcommand(sub(
             "init",
             "Create the key and set its passphrase",
-            "Asks for the passphrase in the terminal, or suggests six random words.\n\n\
+            "Asks for the passphrase in the terminal. Enter skips: no key is created, and lm save leaves the\n\
+             secrets out of the repo. A long one is harder to guess if someone gets the repo.\n\n\
              Example:\n  lm secret init",
         ))
         .subcommand(sub(
@@ -97,7 +98,10 @@ fn init(ctx: &Ctx) -> Result<()> {
         let text = "would ask for a passphrase, create the key and encrypt the tracked files";
         return finish(ctx, text, json!({ "encrypted": sync::tracked(&config) }));
     }
-    let pass = passphrase::choose(ctx)?;
+    let Some(pass) = passphrase::choose(ctx)? else {
+        let text = "Skipped: no key was created, so secrets are not saved. Run lm secret init to add them later.";
+        return finish(ctx, text, json!({ "recipient": null, "encrypted": [] }));
+    };
     let mut record = ctx.record()?;
     let (recipient, encrypted) = sync::create(ctx, &config, &mut record, &pass)?;
     for item in sync::items(ctx, &store, &config, &record)? {
@@ -130,7 +134,10 @@ fn change_passphrase(ctx: &Ctx) -> Result<()> {
         return finish(ctx, "would lock the key with a new passphrase", json!({ "changed": true }));
     }
     let key = passphrase::require(ctx, &store)?;
-    store.write_key(&key, &passphrase::choose(ctx)?)?;
+    let Some(pass) = passphrase::choose(ctx)? else {
+        return finish(ctx, "Nothing was changed.", json!({ "changed": false }));
+    };
+    store.write_key(&key, &pass)?;
     let text = "Changed the passphrase. lm save stores it in the repo.\n\
                 Git history keeps the key under the old passphrase. If that one leaked, run lm secret rotate";
     finish(ctx, text, json!({ "changed": true }))
@@ -153,7 +160,9 @@ fn rotate(ctx: &Ctx) -> Result<()> {
         return finish(ctx, "Nothing was changed.", json!({ "changed": false }));
     }
     let key = passphrase::require(ctx, &store)?;
-    let pass = passphrase::choose(ctx)?;
+    let Some(pass) = passphrase::choose(ctx)? else {
+        return finish(ctx, "Nothing was changed.", json!({ "changed": false }));
+    };
     let encrypted = sync::rotate(ctx, &mut ctx.record()?, &key, &pass)?;
     let text = format!(
         "Made a new key and encrypted {} again. Run lm save now, then lm apply on your other machines.",

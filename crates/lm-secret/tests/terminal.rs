@@ -105,17 +105,15 @@ fn sandbox() -> Sandbox {
 
 fn init(sandbox: &Sandbox) {
     let mut terminal = Terminal::start(sandbox, "secret init");
-    terminal.answer("Number, 1 to 2", "1");
-    terminal.answer("New secrets passphrase:", "too short");
-    terminal.answer("New secrets passphrase:", OLD);
-    terminal.answer("The same again:", "something else entirely");
-    terminal.answer("New secrets passphrase:", OLD);
-    terminal.answer("The same again:", OLD);
+    terminal.answer("Enter passphrase (empty to skip):", OLD);
+    terminal.answer("Enter same passphrase again:", "something else entirely");
+    terminal.answer("Enter passphrase (empty to skip):", OLD);
+    terminal.answer("Enter same passphrase again:", OLD);
     let (code, text) = terminal.end();
     assert_eq!(code, 0, "{text}");
-    assert!(text.contains("at least 12 characters") && text.contains("not the same"), "{text}");
+    assert!(text.contains("do not match"), "{text}");
     assert!(text.contains("~/elsewhere is not on this machine"), "{text}");
-    for typed in ["too short", OLD, "something else"] {
+    for typed in [OLD, "something else"] {
         assert!(!text.contains(typed), "typed text is shown:\n{text}");
     }
     let key = std::fs::read(sandbox.repo().join("secrets/key.age")).unwrap();
@@ -165,39 +163,38 @@ fn a_typed_passphrase_from_init_to_rotate() {
 
     let mut terminal = Terminal::start(&sandbox, "secret passphrase");
     terminal.answer("Current secrets passphrase:", OLD);
-    terminal.answer("Number, 1 to 2", "1");
-    terminal.answer("New secrets passphrase:", NEW);
-    terminal.answer("The same again:", NEW);
+    terminal.answer("Enter passphrase (empty to skip):", NEW);
+    terminal.answer("Enter same passphrase again:", NEW);
     let (code, text) = terminal.end();
     assert!(code == 0 && text.contains("history"), "{code} {text}");
 
     let mut terminal = Terminal::start(&sandbox, "secret rotate");
     terminal.answer("Replace the key? [y/N]", "y");
     terminal.answer("Current secrets passphrase:", NEW);
-    terminal.answer("Number, 1 to 2", "1");
-    terminal.answer("New secrets passphrase:", OLD);
-    terminal.answer("The same again:", OLD);
+    terminal.answer("Enter passphrase (empty to skip):", OLD);
+    terminal.answer("Enter same passphrase again:", OLD);
     let (code, text) = terminal.end();
     assert!(code == 0 && text.contains("Git history keeps the old copies"), "{code} {text}");
     assert!(apply(&sandbox, &[OLD]).contains(r#""restored":[".ssh/id_test"]"#));
 }
 
 #[test]
-fn six_suggested_words_open_the_key() {
+fn enter_skips_the_key() {
     let sandbox = sandbox();
-    let mut terminal = Terminal::start(&sandbox, "--json secret init");
-    terminal.answer("Number, 1 to 2", "2");
-    terminal.answer("Type them to confirm:", "something else");
-    let text = terminal.text();
-    let after = text.split("password manager:").nth(1).unwrap();
-    let words = after.lines().map(str::trim).find(|line| !line.is_empty()).unwrap().to_owned();
-    assert_eq!(words.split(' ').count(), 6, "{text}");
-    terminal.answer("Type them to confirm:", &words);
+    let mut terminal = Terminal::start(&sandbox, "secret init");
+    terminal.answer("Enter passphrase (empty to skip):", "");
+    let (code, text) = terminal.end();
+    assert!(code == 0 && text.contains("no key was created"), "{code} {text}");
+    assert!(!sandbox.exists("repo/secrets/key.age"));
+}
+
+#[test]
+fn a_short_passphrase_is_fine() {
+    let sandbox = sandbox();
+    let mut terminal = Terminal::start(&sandbox, "secret init");
+    terminal.answer("Enter passphrase (empty to skip):", "abc");
+    terminal.answer("Enter same passphrase again:", "abc");
     let (code, text) = terminal.end();
     assert_eq!(code, 0, "{text}");
-    assert_eq!(text.matches(&words).count(), 1, "shown once, never echoed");
-    let json = &text[text.find("{\r\n").unwrap()..=text.rfind('}').unwrap()];
-    let value: serde_json::Value = serde_json::from_str(json).unwrap();
-    assert_eq!(value["encrypted"], serde_json::json!([".ssh/id_test"]));
-    assert!(apply(&sandbox, &[&words]).contains(r#""restored":[".ssh/id_test"]"#));
+    assert!(apply(&sandbox, &["abc"]).contains(r#""restored":[".ssh/id_test"]"#));
 }
