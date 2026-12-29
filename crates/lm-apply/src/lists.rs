@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use lm_core::{Context, Ctx, Result, bail, state::List};
+use lm_core::{Ctx, Result, bail, state::List};
 
 use crate::{plan::Plan, work::Work};
 
@@ -149,13 +149,15 @@ fn mise_tools(ctx: &Ctx) -> Result<Vec<String>> {
     if !ctx.have("mise") || !ctx.paths.home.join(".config/mise/config.toml").exists() {
         return Ok(vec![]);
     }
-    let text = ctx.cmd("mise").args(["ls", "--missing", "--json"]).cwd(&ctx.paths.home).text()?;
-    if text.trim().is_empty() {
-        return Ok(vec![]);
-    }
-    let tools: serde_json::Map<String, serde_json::Value> =
-        serde_json::from_str(&text).context("cannot read the answer of mise ls")?;
-    Ok(tools.into_iter().map(|(name, _)| name).collect())
+    // Only the table tells which tools are lazy. Those install at first use, and
+    // `mise install` leaves them out.
+    let lines = ctx.cmd("mise").args(["ls", "--missing", "--no-header"]).cwd(&ctx.paths.home).lines()?;
+    let names: BTreeSet<_> = lines
+        .iter()
+        .filter(|line| !line.contains("(lazy)"))
+        .filter_map(|line| line.split_whitespace().next())
+        .collect();
+    Ok(names.into_iter().map(str::to_owned).collect())
 }
 
 fn install_mise(work: &mut Work) -> Result<()> {

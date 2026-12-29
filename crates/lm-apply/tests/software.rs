@@ -111,7 +111,7 @@ fn services_groups_extensions_flatpaks_and_mise() {
     sandbox.fake("getent", "[[ $2 != unknown ]]");
     sandbox.fake("code", r#"case $1 in --list-extensions) echo a.same ;; *) [[ $2 != c.bad ]] ;; esac"#);
     sandbox.fake("flatpak", "[[ $1 == list ]] && echo org.example.Here; exit 0");
-    sandbox.fake("mise", r#"if [[ $1 == install ]]; then touch "$HOME/tool"; elif [[ ! -e $HOME/tool ]]; then echo '{"node":[]}'; else echo '{}'; fi"#);
+    sandbox.fake("mise", r#"if [[ $1 == install ]]; then touch "$HOME/tool"; else echo "later 1.0 (lazy) ~/mise.toml latest"; [[ -e $HOME/tool ]] || echo "node 24.1 (missing) ~/mise.toml latest"; fi"#);
     let dry = run(&sandbox, &["apply", "--dry-run"]).stdout;
     assert!(dry.contains("Install mise tools (1)"), "{dry}");
     let run = run(&sandbox, &["apply", "--yes"]);
