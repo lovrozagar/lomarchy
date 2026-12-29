@@ -256,7 +256,8 @@ fn install_packages(work: &mut Work) -> Result<()> {
     if !found.aur.is_empty() {
         let helper = work.config.packages.aur_helper.word();
         ctx.ui.title(format!("Installing packages from the AUR with {helper}"));
-        let all = |names: &[String]| ctx.cmd(&helper).args(flags).args(names).change();
+        // Compiling can outlast sudo's memory of the password; this keeps it fresh.
+        let all = |names: &[String]| ctx.cmd(&helper).args(flags).arg("--sudoloop").args(names).change();
         work.together("AUR package not installed", &found.aur, all, present);
     }
     Ok(())

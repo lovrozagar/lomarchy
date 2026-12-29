@@ -190,13 +190,13 @@ pub fn run(ctx: &Ctx, options: &ApplyOptions) -> Result<Outcome> {
         lists::run(&mut work);
     }
     if has(Part::Clones) {
-        clones::run(&mut work);
+        files::guard(&mut work, &entries, clones::run);
     }
     if has(Part::Installers) {
-        installers::run(&mut work);
+        files::guard(&mut work, &entries, installers::run);
     }
     if has(Part::Theme) {
-        work.step("theme", theme::run);
+        files::guard(&mut work, &entries, |work| work.step("theme", theme::run));
     }
     work.step("sync record", |work| {
         settle::all(work, has(Part::System), has(Part::Files))?;

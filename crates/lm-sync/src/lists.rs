@@ -5,7 +5,7 @@ use std::{
     path::Path,
 };
 
-use lm_core::{Config, Ctx, Record, Result, Side, record::side, state::List};
+use lm_core::{Config, Ctx, Record, Result, Side, bail, record::side, state::List};
 use serde::Serialize;
 
 use crate::{capture, files::Change};
@@ -137,8 +137,13 @@ fn missing(ctx: &Ctx, config: &Config, list: List, items: Set) -> Result<Set> {
     }
     Ok(match list {
         List::Packages | List::Aur => {
-            let installed = ctx.cmd("pacman").arg("-Qq").lines().unwrap_or_default();
-            &items - &installed.into_iter().collect()
+            // A package that provides another one counts as that one, as in apply.
+            let output = ctx.cmd("pacman").arg("-T").args(&items).env("LC_ALL", "C").capture()?;
+            // 127 means that some are missing.
+            if !matches!(output.code, 0 | 127) {
+                bail!("pacman -T failed: {}", output.stderr.trim());
+            }
+            output.stdout.split_whitespace().map(str::to_owned).collect()
         }
         List::Services | List::Units => {
             let own =

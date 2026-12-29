@@ -63,9 +63,13 @@ pub fn unshared(config: &Config) -> Set {
     config.packages.ignore.iter().chain(hosts).cloned().collect()
 }
 
-/// Packages you asked for, from the repos and from the AUR.
+/// Packages you asked for, from the repos and from the AUR. What Omarchy brings
+/// is not yours. Another version of it may not have brought it, so one that is
+/// saved already counts here too. Otherwise it would look removed.
 fn packages(ctx: &Ctx, config: &Config) -> Result<(Set, Set)> {
-    let without = &(&omarchy(ctx)? | &image(ctx)) | &unshared(config);
+    let repo = ctx.repo()?;
+    let saved = &List::Packages.read(&repo)? | &List::Aur.read(&repo)?;
+    let without = &(&(&omarchy(ctx)? | &image(ctx)) - &saved) | &unshared(config);
     let native = explicit(ctx, "-Qqen")?;
     if native.is_empty() {
         bail!("pacman lists no installed packages");

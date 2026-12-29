@@ -207,3 +207,40 @@ fn packages_of_the_installer_are_not_yours() {
     sandbox.write("root/var/log/pacman.log", &log("pacman -S kernel"));
     assert_eq!(capture(&sandbox)[&List::Packages], set("kernel mine"));
 }
+
+#[test]
+fn a_saved_package_that_omarchy_brings_here_is_no_difference() {
+    let sandbox = Sandbox::new();
+    sandbox.write("repo/state/packages.txt", "mine\nshell\n");
+    sandbox.config(r#"{ "version": 1 }"#);
+    packages(&sandbox, "base shell mine", "");
+    // As an earlier version left it, or as Omarchy had it before `shell` was its own.
+    let mut record = sandbox.ctx().record().unwrap();
+    record.lists.insert(List::Packages, set("mine shell"));
+    record.write().unwrap();
+    assert_eq!(lm(&sandbox, &["status"]), 0);
+    save(&sandbox);
+    assert_eq!(sandbox.read("repo/state/packages.txt"), "mine\nshell\n");
+    packages(&sandbox, "base mine", "");
+    save(&sandbox);
+    assert_eq!(sandbox.read("repo/state/packages.txt"), "mine\n");
+}
+
+#[test]
+fn icons_of_the_theme_are_omarchys() {
+    let sandbox = Sandbox::new();
+    track(&sandbox, r#"".icons""#);
+    sandbox.write("home/.icons/own.svg", "x");
+    let theme = sandbox.home().join(".local/state/omarchy/current");
+    let link = |to: &str, name: &str| {
+        std::os::unix::fs::symlink(theme.join(to), sandbox.home().join(".icons").join(name)).unwrap();
+    };
+    link("icons/app.svg", "app.svg");
+    link("theme/logo.svg", "logo.svg");
+    save(&sandbox);
+    let files = committed(&sandbox);
+    assert!(files.contains(&"home/.icons/own.svg".into()), "{files:?}");
+    assert!(files.contains(&"home/.icons/logo.svg".into()), "{files:?}");
+    assert!(!files.contains(&"home/.icons/app.svg".into()), "{files:?}");
+    assert_eq!(lm(&sandbox, &["status"]), 0);
+}

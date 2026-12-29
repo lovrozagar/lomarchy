@@ -12,7 +12,12 @@ use lm_core::{
     tracked::{self, Entry, Scope},
 };
 
-use crate::{backup::Backup, plan::Plan, system, work::Work};
+use crate::{
+    backup::{Area, Backup, Item},
+    plan::Plan,
+    system,
+    work::Work,
+};
 
 #[derive(Default)]
 pub struct Found {
@@ -146,6 +151,38 @@ fn check(entry: &Entry, backup: &Backup) -> Result<()> {
         bail!("changed while lm was running, so it was left alone");
     }
     Ok(())
+}
+
+/// Runs a step that hands control to other programs: setups, installers and the
+/// theme. They edit files such as `.bashrc` or an editor's settings, but the
+/// repo decides about tracked ones. So those that were as in the repo before are
+/// put back after, and what the program wrote is backed up.
+pub fn guard(work: &mut Work, entries: &[Entry], step: impl FnOnce(&mut Work)) {
+    let same = |entry: &&Entry| {
+        fsx::fingerprint(&entry.here).is_ok_and(|here| here.is_some() && here == entry.repo_print)
+    };
+    let watched: Vec<_> =
+        entries.iter().filter(|entry| entry.scope == Scope::Home && !entry.skipped()).collect();
+    let watched: Vec<_> = watched.into_iter().filter(same).collect();
+    step(work);
+    let edited: Vec<_> = watched.into_iter().filter(|entry| !same(entry)).collect();
+    if edited.is_empty() {
+        return;
+    }
+    let ctx = work.ctx;
+    ctx.ui.title("Putting back files that another program changed");
+    let items: Vec<_> = edited.iter().map(|entry| Item::new(Area::Home, &entry.path)).collect();
+    let backup = if work.config.apply.backup {
+        Backup::create(ctx, &work.config, &items, false)
+    } else {
+        Backup::default()
+    };
+    for entry in edited {
+        ctx.ui.info(shown(entry));
+        let result = backup.covers(&entry.here).and_then(|()| write_home(entry));
+        work.done(&shown(entry), result);
+    }
+    work.step("backup", |work| backup.finish(work.ctx));
 }
 
 fn write_home(entry: &Entry) -> Result<()> {

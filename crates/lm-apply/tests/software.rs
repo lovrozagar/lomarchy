@@ -32,7 +32,7 @@ fn a_bad_package_costs_only_itself() {
     assert_eq!(first.code, 1);
     assert_eq!(lines(&sandbox, "installed"), ["a", "aur-driver", "aur-ok", "driver", "here", "z"]);
     assert_eq!(sandbox.calls("sudo")[0], "pacman -S --needed --noconfirm a bad z driver");
-    assert_eq!(sandbox.calls("paru")[0], "-S --needed --noconfirm aur-bad aur-ok aur-driver");
+    assert_eq!(sandbox.calls("paru")[0], "-S --needed --noconfirm --sudoloop aur-bad aur-ok aur-driver");
     assert!(sandbox.calls("yay").is_empty());
     let end = first.stderr.split("2 failed").nth(1).unwrap();
     assert!(end.contains("bad (error: target not found: bad)") && end.contains("aur-bad"), "{end}");

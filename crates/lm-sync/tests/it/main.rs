@@ -103,7 +103,7 @@ fn packages(sandbox: &Sandbox, native: &str, foreign: &str) {
             r#"case "$1" in
   -Qqen) printf '%s\n' {native} ;;
   -Qqem) if [[ -z "{foreign}" ]]; then exit 1; fi; printf '%s\n' {foreign} ;;
-  -Qq) printf '%s\n' {native} {foreign} ;;
+  -T) shift; printf '%s\n' "$@" | grep -vxFf <(printf '%s\n' {native} {foreign}) && exit 127; exit 0 ;;
 esac"#
         ),
     );

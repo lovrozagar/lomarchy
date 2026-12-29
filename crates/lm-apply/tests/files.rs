@@ -303,3 +303,32 @@ fn a_file_edited_while_apply_runs_is_left_alone() {
     assert!(run.stderr.contains("changed while lm was running"), "{}", run.stderr);
     assert_eq!(sandbox.read("home/.rc"), "edited\n");
 }
+
+#[test]
+fn the_repo_decides_about_files_that_setups_and_installers_edit() {
+    let sandbox = sandbox(
+        r#"{ "version": 1, "files": { "track": [".rc", ".new", ".mine"] },
+          "installers": [{ "name": "x", "check": "test -e done", "run": "x.sh" }] }"#,
+    );
+    for file in ["home/.rc", "repo/home/.rc"] {
+        sandbox.write(file, "same");
+    }
+    for file in ["home/.mine", "repo/home/.mine"] {
+        sandbox.write(file, "old");
+    }
+    synced(&sandbox);
+    sandbox.write("home/.mine", "edited here");
+    sandbox.write("repo/home/.new", "new");
+    sandbox.write("repo/x.sh", "touch done; for file in .rc .new .mine; do echo line >>$file; done");
+    let run = run(&sandbox, &["apply", "--yes"]);
+    assert_eq!(run.code, 0, "{}", run.stderr);
+    assert_eq!(sandbox.read("home/.rc"), "same");
+    assert_eq!(sandbox.read("home/.new"), "new");
+    // Not as in the repo before, so not put back.
+    assert_eq!(sandbox.read("home/.mine"), "edited hereline\n");
+    let kept = |name: &String| sandbox.home().join(".local/state/lomarchy/backup").join(name);
+    let written = backups(&sandbox).iter().any(|name| {
+        std::fs::read_to_string(kept(name).join("home/.rc")).is_ok_and(|text| text == "sameline\n")
+    });
+    assert!(written, "what the installer wrote is in no backup");
+}

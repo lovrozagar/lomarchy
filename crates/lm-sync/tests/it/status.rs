@@ -92,7 +92,7 @@ fn lists_show_what_was_added_and_removed_on_each_side() {
         r#"case "$1" in
   -Qqen) printf '%s\n' base shell keep new ;;
   -Qqem) exit 1 ;;
-  -Qq) printf '%s\n' base shell keep new dependency ;;
+  -T) shift; printf '%s\n' "$@" | grep -vxF dependency && exit 127; exit 0 ;;
 esac"#,
     );
     sandbox.write("repo/state/packages.txt", "keep\nold\ntheirs\ndependency\n");

@@ -202,6 +202,9 @@ pub fn scan(ctx: &Ctx, config: &Config, record: &Record) -> Result<Scan> {
             if private.iter().any(|dir| file.starts_with(dir)) || fsx::is_leftover(&copy) {
                 continue;
             }
+            if !repo.names.contains(name) && is_theme_icon(ctx, &file) {
+                continue;
+            }
             if item.scope == Scope::Home && is_secret(config, &path) {
                 if repo.names.contains(name) {
                     scan.stale.push(Stale { scope: item.scope, path, repo: copy });
@@ -286,6 +289,13 @@ fn private(ctx: &Ctx) -> Result<Vec<PathBuf>> {
     dirs.extend(fs::canonicalize(&repo));
     dirs.push(repo);
     Ok(dirs)
+}
+
+/// Omarchy links the icons of its current theme into the icon folder, and does
+/// so on every machine by itself.
+fn is_theme_icon(ctx: &Ctx, file: &Path) -> bool {
+    let icons = ctx.paths.home.join(".local/state/omarchy/current/icons");
+    fs::read_link(file).is_ok_and(|to| to.starts_with(icons))
 }
 
 /// Whether a folder between a tracked path and `file` is a link. The file is
